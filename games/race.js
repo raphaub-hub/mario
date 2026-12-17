@@ -2,7 +2,10 @@
 
 Arcade.rooms.push({
   id: "course", title: "Circuit des comètes", color: "#ffd176", genre: "Course-poursuite",
-  briefing: "Rejoins la grille, puis affronte sept pilotes. Attrape les étoiles pour accélérer. Les bananes, les bombes et les carambolages te ralentissent.",
+  briefing: "Cours jusqu’à la ligne de départ en sautant sur les monstres, puis fais la course en kart contre sept pilotes. Attrape les étoiles, évite les bananes et les bombes !",
+  goal: "Cours jusqu’au DÉPART →",
+  keys: [["← →", "Courir / tourner"], ["↑", "Sauter / accélérer"], ["↓", "Passage secret / freiner"], ["Espace", "Turbo en kart"], ["L", "Lancer une carapace"]],
+  music: "course",
   controls: "← → Courir ou diriger · ↑ Sauter ou accélérer · ↓ Passage secret ou frein · Espace Sauter ou turbo · L Lancer une carapace",
   success: "Au bout du circuit, Sacha reconnaît le fanion de Mica. Il flotte à l’entrée du château.",
   create(api) {
@@ -22,11 +25,13 @@ Arcade.rooms.push({
       { paint: "#9870d2", trim: "#ffd3df", gear: "#6d549c", shape: "visor", x: .0, z: 270, pace: 96 }
     ].map((racer, index) => ({...racer, number: index + 2, baseLane: racer.x, slow: 0}));
     const impacts = {
-      banana: { label: "Banane", speed: 43, duration: 1.15, sound: 225 },
-      bomb: { label: "Bombe", speed: 30, duration: 1.6, sound: 140 },
-      pileup: { label: "Carambolage", speed: 26, duration: 1.8, sound: 107 },
-      kart: { label: "Accrochage", speed: 47, duration: .9, sound: 170 }
+      banana: { label: "BANANE !", speed: 43, duration: 1.15, sound: "slip", color: "#ffe46a" },
+      bomb: { label: "BOUM !", speed: 30, duration: 1.6, sound: "boom", color: "#ff9d5c" },
+      pileup: { label: "CARAMBOLAGE !", speed: 26, duration: 1.8, sound: "crash", color: "#ff8a8a" },
+      kart: { label: "ACCROCHAGE !", speed: 47, duration: .9, sound: "crash", color: "#ffb38a" }
     };
+    const fx = Arcade.createFx();
+    const ordinal = n => n === 1 ? "1er" : n + "e";
     const items = [
       { kind: "star", x: 0, z: 70 },
       { kind: "banana", x: .39, z: 192 },
@@ -50,10 +55,14 @@ Arcade.rooms.push({
     let turboCharge = 1, turboTime = 0, starTime = 0, slowTime = 0, impact;
     const shells = [];
     let shellCooldown = 0, shellHitTime = 0;
-    let atGrid = false;
+    let atGrid = false, countdown = 0, finished = 0, finalRank = 0;
+    let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0;
+    const taught = { star: false, banana: false };
     const startPath = Arcade.createStartPath(api, () => {
       atGrid = true;
-      api.sound(640);
+      countdown = 2.4;
+      fx.banner("3", { life: .6, size: 110, color: "#fff4dc" });
+      api.sound("tick");
     });
 
     function curve(z) {
@@ -95,11 +104,12 @@ Arcade.rooms.push({
       }
     }
 
-    function drawKart(ctx, x, y, width, pilot, steering = 0, flash = false) {
+    function drawKart(ctx, x, y, width, pilot, steering = 0, flash = false, turn = 1) {
       ctx.save();
       ctx.translate(x, y);
       const scale = width / 100;
-      ctx.scale(scale, scale);
+      // turn < 1 écrase le kart horizontalement : il a l'air de tourner sur lui-même.
+      ctx.scale(scale * (Math.sign(turn) || 1) * Math.max(.18, Math.abs(turn)), scale);
       ctx.rotate(steering);
       circle(ctx, 0, 15, 56, 13, "#24345078");
       for (const side of [-1, 1]) {
@@ -128,7 +138,7 @@ Arcade.rooms.push({
       box(ctx, 23, 6, 14, 7, "#b64f72", 3);
       circle(ctx, 0, 5, 10, 10, "#26364e");
       ctx.restore();
-      if (width >= 29) {
+      if (width >= 29 && Math.abs(turn) > .6) {
         ctx.font = "bold " + Math.round(13 * scale) + "px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -184,11 +194,31 @@ Arcade.rooms.push({
       const reduction = api.easy ? .66 : .48;
       speed = Math.min(speed, Math.max(impact.speed, speed * reduction));
       api.sound(impact.sound);
+      const kart = project(lane, distance + 17);
+      fx.hitstop(.07);
+      fx.popup(kart.x, kart.y - 120, impact.label, { color: impact.color, size: 40, life: 1.2 });
+      if (kind === "banana") {
+        spin = Math.PI * 4;
+        spinTime = spinTotal = slowTime;
+        fx.burst(kart.x, kart.y - 10, { count: 10, colors: ["#ffe46a", "#fff7c2"], speed: 220, size: 6, gravity: 300 });
+      } else if (kind === "bomb") {
+        hop = 1;
+        fx.shake(14, .4);
+        fx.flash("#fff1c0", .25);
+        fx.burst(kart.x, kart.y - 30, { count: 18, colors: ["#ff9d5c", "#ffd45e", "#7a6f8f", "#4a4560"], speed: 300, size: 12, shape: "puff", gravity: -60, life: .7 });
+        fx.ring(kart.x, kart.y - 30, { color: "#ffd45e", radius: 120, width: 10 });
+      } else {
+        spin = Math.PI * 2;
+        spinTime = spinTotal = .5;
+        fx.shake(7, .25);
+        fx.burst(kart.x, kart.y - 20, { count: 12, colors: ["#fff4b0", "#ffffff", "#ffb38a"], speed: 260, size: 5, shape: "star" });
+      }
     }
 
     function updateRivals(dt, previousDistance, previousLane) {
       field.forEach((racer, index) => {
         racer.slow = Math.max(0, racer.slow - dt);
+        if (racer.spin) racer.spin = Math.max(0, racer.spin - dt * 1.4);
         if (racer.shellHit) racer.shellHit = Math.max(0, racer.shellHit - dt);
         const previousGap = racer.z - previousDistance;
         const previousX = racer.x;
@@ -221,7 +251,7 @@ Arcade.rooms.push({
       if (input.pressed("throw") && !shellCooldown) {
         shells.push({kind: "shell", x: lane, z: distance + 16, remaining: 1.7});
         shellCooldown = 1.15;
-        api.sound(390);
+        api.sound("throw");
       }
       for (let i = shells.length - 1; i >= 0; i--) {
         const shell = shells[i];
@@ -236,11 +266,67 @@ Arcade.rooms.push({
         if (target) {
           target.slow = Math.max(target.slow, 1.65);
           target.shellHit = .38;
+          target.spin = 1;
           shellHitTime = 1.05;
-          api.sound(195);
+          api.sound("bonk");
+          const hit = project(target.x, Math.max(target.z, distance + 20));
+          fx.popup(hit.x, hit.y - 30 - 60 * hit.scale, "TOUCHÉ !", { color: "#9ff0b0", size: 20 + 20 * hit.scale });
+          fx.burst(hit.x, hit.y - 20 * hit.scale, { count: 10, colors: ["#9ff0b0", "#ffffff"], speed: 160, size: 4, shape: "star" });
         }
         if (target || shell.remaining <= 0 || shell.z > finish || shell.z < distance) shells.splice(i, 1);
       }
+    }
+
+    function currentRank() {
+      return field.filter(racer => racer.z > distance).length + 1;
+    }
+
+    function drawSpeedLines(ctx, power, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.min(1, power);
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2 + Math.floor(elapsed * 20) * .7;
+        const r1 = 330 + (i * 53 + elapsed * 900) % 140, r2 = r1 + 70;
+        const cx = 480, cy = 230;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * .62);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2 * .62);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawRaceHud(ctx) {
+      const rank = finished ? finalRank : currentRank();
+      box(ctx, 14, 12, 150, 64, "#1b1d36e0", 14);
+      Arcade.outlined(ctx, ordinal(rank), 70, 46, 44, rank <= 3 ? "#ffd45e" : "#fff4dc", "#1b1d36");
+      Arcade.outlined(ctx, "/ 8", 128, 52, 20, "#bdc9dc", "#1b1d36");
+      // Barre de progression : tous les pilotes et l'arrivée.
+      const left = 200, width = 520;
+      box(ctx, left - 16, 12, width + 64, 64, "#1b1d36e0", 14);
+      box(ctx, left, 40, width, 10, "#3b3552", 5);
+      for (const racer of field) circle(ctx, left + width * clamp(racer.z / finish, 0, 1), 45, 6, 6, racer.paint);
+      circle(ctx, left + width * clamp(distance / finish, 0, 1), 45, 10, 10, "#1b1d36");
+      circle(ctx, left + width * clamp(distance / finish, 0, 1), 45, 8, 8, player.paint);
+      for (let i = 0; i < 6; i++) box(ctx, left + width + 10 + (i % 2) * 7, 31 + Math.floor(i / 2) * 7, 7, 7, (i + Math.floor(i / 2)) % 2 ? "#283849" : "#fff3cb", 0);
+      Arcade.outlined(ctx, "ARRIVÉE", left + width + 22, 64, 11, "#fff4dc", "#1b1d36");
+      // Pouvoirs : touche à appuyer, nom du pouvoir, et jauge tant qu'il recharge.
+      box(ctx, 772, 12, 174, 64, "#1b1d36e0", 14);
+      const ready = turboCharge >= 1 && !slowTime;
+      ctx.globalAlpha = ready ? 1 : .45;
+      Arcade.keycap(ctx, 815, 34, "action", { size: 14, glow: ready && Math.sin(elapsed * 8) > 0 });
+      ctx.globalAlpha = 1;
+      if (ready) Arcade.outlined(ctx, "TURBO", 815, 62, 14, "#7fe3d0", "#1b1d36");
+      else {
+        box(ctx, 790, 57, 50, 8, "#3b3552", 4);
+        box(ctx, 790, 57, 50 * turboCharge, 8, "#5aa59a", 4);
+      }
+      const shellReady = !shellCooldown;
+      ctx.globalAlpha = shellReady ? 1 : .45;
+      Arcade.keycap(ctx, 902, 34, "throw", { size: 14, glow: shellReady && Math.sin(elapsed * 8 + 1) > 0 });
+      ctx.globalAlpha = 1;
+      Arcade.outlined(ctx, "CARAPACE", 902, 62, 13, shellReady ? "#9ff0b0" : "#6d7f78", "#1b1d36");
     }
 
     return {
@@ -249,29 +335,52 @@ Arcade.rooms.push({
           startPath.update(dt, input);
           return;
         }
+        if (fx.step(dt)) return;
         elapsed += dt;
+        if (countdown > 0) {
+          const before = Math.ceil(countdown / .6);
+          countdown = Math.max(0, countdown - dt);
+          const after = Math.max(0, Math.ceil(countdown / .6));
+          if (after !== before) {
+            if (after > 0) {
+              fx.banner(String(after), { life: .6, size: 110, color: "#fff4dc" });
+              api.sound("tick");
+            } else {
+              fx.banner("PARTEZ !", { life: .8, size: 90 });
+              api.sound("go");
+            }
+          }
+          return;
+        }
         turboTime = Math.max(0, turboTime - dt);
         starTime = Math.max(0, starTime - dt);
         slowTime = Math.max(0, slowTime - dt);
-        if (input.pressed("action") && turboCharge >= 1 && !slowTime) {
+        spinTime = Math.max(0, spinTime - dt);
+        hop = Math.max(0, hop - dt * 1.6);
+        rankCooldown = Math.max(0, rankCooldown - dt);
+        if (!finished && input.pressed("action") && turboCharge >= 1 && !slowTime) {
           turboCharge = 0;
           turboTime = 2.5;
-          api.sound(570);
+          api.sound("turbo");
+          const kart = project(lane, distance + 17);
+          fx.popup(kart.x, kart.y - 120, "TURBO !", { color: "#7fe3d0", size: 40 });
         }
         turboCharge = Math.min(1, turboCharge + dt / 9);
-        let target = input.down("up") ? 104 : input.down("down") ? 30 : 73;
+        let target = finished ? 60 : input.down("up") ? 104 : input.down("down") ? 30 : 73;
         if (slowTime) target = api.easy ? Math.min(target, impact.speed + 14) : Math.min(target, impact.speed);
         else if (starTime) target = Math.max(target, 166);
         else if (turboTime) target = Math.max(target, 148);
         speed += (target - speed) * Math.min(1, dt * 4);
         const previousLane = lane, previousDistance = distance;
-        lane = clamp(lane + input.x * dt * 1.58, -.93, .93);
+        if (!finished) lane = clamp(lane + input.x * dt * 1.58, -.93, .93);
         distance += speed * dt;
         updateRivals(dt, previousDistance, previousLane);
-        updateShells(dt, input);
+        if (!finished) updateShells(dt, input);
 
         for (const item of items) {
-          if (item.used || item.z < previousDistance - 11 || item.z > distance + 11) continue;
+          if (finished || item.used || item.z < previousDistance - 11 || item.z > distance + 11) continue;
+          if (item.kind === "star") taught.star = true;
+          if (item.kind === "banana") taught.banana = true;
           const radius = item.kind === "star" ? .2 : item.kind === "pileup" ? .28 : item.kind === "bomb" ? .19 : .15;
           const lateral = api.easy && item.kind !== "star" ? radius * .7 : radius;
           if (Math.abs(item.x - lane) >= lateral) continue;
@@ -280,29 +389,42 @@ Arcade.rooms.push({
             slowTime = 0;
             starTime = 2.8;
             speed = Math.max(speed, 127);
-            api.sound(820);
+            api.sound("power");
+            const kart = project(lane, distance + 17);
+            fx.popup(kart.x, kart.y - 120, "ÉTOILE !", { color: "#ffd45e", size: 40 });
+            fx.burst(kart.x, kart.y - 40, { count: 14, colors: ["#fff07c", "#ffaf48", "#ffffff"], speed: 260, shape: "star", size: 7, gravity: 100 });
           } else {
             slow(item.kind);
           }
         }
-        if (distance >= finish) api.win();
+        const rank = currentRank();
+        if (!finished && rank < lastRank && rankCooldown <= 0) {
+          const kart = project(lane, distance + 17);
+          fx.popup(kart.x + 90, kart.y - 70, "Dépassé ! " + ordinal(rank), { color: "#9ff0b0", size: 24, life: .9 });
+          api.sound("blip");
+          rankCooldown = .5;
+        }
+        lastRank = rank;
+        if (!finished && distance >= finish) {
+          finished = 2;
+          finalRank = rank;
+          fx.banner("ARRIVÉE !", { sub: "Tu termines " + ordinal(finalRank) + (finalRank <= 3 ? " : bravo !" : " !"), life: 2 });
+          api.sound("round");
+        } else if (finished) {
+          finished -= dt;
+          if (finished <= 0) api.win();
+        }
       },
+      debug: { get atGrid() { return atGrid; }, startPath: startPath.debug, get state() { return { distance, speed, lane, slowTime, starTime, turboTime, countdown, finished, rank: currentRank() }; }, items, field, setLane(v) { lane = v; } },
       hud() {
-        if (!atGrid) return startPath.hud();
-        const rank = field.filter(racer => racer.z > distance).length + 1;
-        let status = "Position " + rank + " / " + (field.length + 1);
-        if (slowTime) status = impact.label + " · Ralenti";
-        else if (starTime) status = "Étoile · Accélération";
-        else if (shellHitTime) status = "Concurrent ralenti !";
-        const turbo = turboCharge >= 1 ? "Turbo prêt" : "Turbo " + Math.floor(turboCharge * 100) + " %";
-        const shell = shellCooldown ? "Carapace…" : "L · Carapace prête";
-        return [Math.min(100, Math.floor(distance / finish * 100)) + " % du parcours", status, turbo + " · " + shell];
+        return [];
       },
       draw(ctx, preview = false) {
         if (!atGrid && !preview) {
           startPath.draw(ctx);
           return;
         }
+        fx.begin(ctx);
         Arcade.scenery.landscape(ctx, distance);
         const edges = [];
         for (let z = distance + lookahead; z > distance; z -= 5) edges.push(project(0, z));
@@ -338,27 +460,53 @@ Arcade.rooms.push({
             ctx.fillStyle = i % 2 ? "#fff3c9" : "#354463";
             ctx.fillRect(p.x - p.half + i * cell, p.y - height, cell, height);
           }
-          if (gate === finish) label(ctx, "ARRIVÉE", p.x, p.y - 27, Math.max(12, 30 * p.scale));
+          if (gate === finish) Arcade.outlined(ctx, "ARRIVÉE", p.x, p.y - 27, Math.max(12, 30 * p.scale));
         }
 
-        [...field, ...items, ...shells].filter(item => !item.used && item.z > distance && item.z < distance + lookahead)
-          .sort((a, b) => b.z - a.z).forEach(item => {
+        const visible = [...field, ...items, ...shells].filter(item => !item.used && item.z > distance && item.z < distance + lookahead)
+          .sort((a, b) => b.z - a.z);
+        for (const item of visible) {
+          const point = project(item.x, item.z);
+          if (item.kind) drawItem(ctx, item, point);
+          else drawKart(ctx, point.x, point.y, 13 + 80 * point.scale, item, item.slow ? .17 : 0, Boolean(item.shellHit), item.spin ? Math.cos(item.spin * Math.PI * 4) : 1);
+        }
+        // Premières rencontres : une petite bulle explique quoi faire.
+        if (!preview && countdown <= 0) {
+          const firstStar = items.find(item => item.kind === "star");
+          const firstBanana = items.find(item => item.kind === "banana");
+          for (const [item, words, done] of [[firstStar, "Attrape l’étoile !", taught.star], [firstBanana, "Évite la banane !", taught.banana]]) {
+            if (done || item.used || item.z > distance + lookahead * .85) continue;
             const point = project(item.x, item.z);
-            if (item.kind) drawItem(ctx, item, point);
-            else drawKart(ctx, point.x, point.y, 13 + 80 * point.scale, item, item.slow ? .17 : 0, Boolean(item.shellHit));
-          });
+            Arcade.prompt(ctx, point.x, point.y - 30 - 60 * point.scale, null, words, { size: 20, pulse: elapsed });
+          }
+        }
         const point = project(lane, distance + 17);
+        const hopY = hop > 0 ? -Math.sin((1 - hop) * Math.PI) * 46 : 0;
         if (starTime || turboTime) {
-          circle(ctx, point.x, point.y - 16, 54, 51, starTime ? "#ffe88f58" : "#b3fff254");
+          drawSpeedLines(ctx, starTime ? 1 : .8, starTime ? "#fff7c2" : "#c9fff6");
+          circle(ctx, point.x, point.y - 16 + hopY, 54, 51, starTime ? "#ffe88f58" : "#b3fff254");
           for (const [x,y] of [[-45, -32], [43, -15], [-28, 12], [30, 15]]) {
-            Arcade.star(ctx, point.x + x, point.y + y, 5 + Math.sin(elapsed * 15 + x) * 2, starTime ? "#fff2a1" : "#a8fff3");
+            Arcade.star(ctx, point.x + x, point.y + y + hopY, 5 + Math.sin(elapsed * 15 + x) * 2, starTime ? "#fff2a1" : "#a8fff3");
+          }
+          if (turboTime) {
+            for (const side of [-1, 1]) {
+              const flame = 18 + Math.sin(elapsed * 40 + side) * 6;
+              Arcade.polygon(ctx, [[point.x + side * 22 - 8, point.y + 12], [point.x + side * 22 + 8, point.y + 12], [point.x + side * 22, point.y + 12 + flame]], "#ffb347");
+            }
           }
         }
         if (slowTime) {
-          circle(ctx, point.x - 38, point.y - 10, 12, 7, "#ffd99f80");
-          circle(ctx, point.x + 35, point.y + 13, 14, 8, "#ffd99f80");
+          for (let i = 0; i < 3; i++) {
+            const t = (elapsed * 1.5 + i / 3) % 1;
+            circle(ctx, point.x - 30 + i * 30, point.y - 20 - t * 50 + hopY, 8 + t * 14, 6 + t * 10, "#cfc8d8" + Math.floor((1 - t) * 160 + 16).toString(16).padStart(2, "0"));
+          }
         }
-        drawKart(ctx, point.x, point.y, 93, player, slowTime ? Math.sin(elapsed * 16) * .11 : 0, Boolean(starTime));
+        const turn = spinTime > 0 ? Math.cos(spin * (1 - spinTime / spinTotal)) : 1;
+        drawKart(ctx, point.x, point.y + hopY, 93, player, slowTime && !spinTime ? Math.sin(elapsed * 16) * .11 : 0, Boolean(starTime) && Math.floor(elapsed * 12) % 2 === 0, turn);
+        fx.draw(ctx);
+        fx.end(ctx);
+        if (!preview) drawRaceHud(ctx);
+        fx.drawScreen(ctx);
       }
     };
   }

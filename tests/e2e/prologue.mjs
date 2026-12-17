@@ -1,0 +1,25 @@
+import { open } from "./lib.mjs";
+const t = await open({ out: "out/prologue" });
+await t.room(1);
+await t.play();
+await t.page.waitForTimeout(300);
+await t.shot("0-start");
+await t.page.keyboard.down("ArrowRight");
+await t.page.waitForTimeout(700);
+await t.shot("1-approach");
+await t.waitFor(() => window.mica.game.debug.startPath.invulnerable > 0);
+await t.page.keyboard.up("ArrowRight");
+await t.page.waitForTimeout(60);
+await t.shot("2-hurt");
+await t.page.waitForTimeout(500);
+await t.shot("3-after-hurt");
+// Écrase le monstre
+await t.eval(() => { const p = window.mica.game.debug.startPath; const m = p.monsters[0]; p.player.x = m.x; p.player.y = m.y - 120; p.player.vy = 100; p.player.grounded = false; });
+await t.waitFor(() => !window.mica.game.debug.startPath.monsters[0].active);
+await t.page.waitForTimeout(80);
+await t.shot("4-stomp");
+await t.eval(() => { const p = window.mica.game.debug.startPath; p.player.x = 770; p.player.y = 411; });
+await t.page.waitForTimeout(400);
+await t.shot("5-pipe");
+console.log(t.errors.join("\n") || "ok");
+await t.close();
