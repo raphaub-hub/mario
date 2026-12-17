@@ -1,0 +1,12 @@
+{
+  "name": "operation-mica-tests",
+  "private": true,
+  "description": "Outils de test (facultatifs). Le jeu lui-même ne demande aucune installation.",
+  "scripts": {
+    "test": "node --test \"unit/*.test.mjs\"",
+    "e2e": "node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58"
+  }
+}

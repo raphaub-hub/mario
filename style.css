@@ -77,3 +77,11 @@ dialog::backdrop { background: #070b15cc; }
 @media (min-width: 721px) {
   #station { width: min(100%, max(58vw, calc((100svh - 208px) * 1.92))); }
 }
+.hud.empty { display: none; }
+.panel-keys { display: grid; gap: 7px; margin: 14px auto 2px; width: fit-content; text-align: left; }
+.key-row { display: flex; align-items: center; gap: 5px; font-weight: 750; font-size: clamp(.72rem, 1.9vw, .98rem); }
+.key-row span { margin-left: 6px; color: var(--ink); }
+kbd { display: inline-grid; place-items: center; min-width: 2em; height: 2em; padding: 0 .4em; font: 900 .95em system-ui, sans-serif;
+  color: #2a2440; background: #fbf3df; border-radius: 7px; box-shadow: 0 .22em 0 #5c5a7a; }
+kbd.wide { min-width: 4.6em; font-size: .8em; height: 2.3em; }
+.panel .eyebrow { margin-bottom: 2px; }

@@ -24,4 +24,4 @@ if [[ "$salle" != accueil ]]; then
   url="$url?salle=$salle"
 fi
 profil="${XDG_STATE_HOME:-$HOME/.local/state}/operation-mica/$salle"
-exec "$navigateur" --user-data-dir="$profil" --no-first-run --no-default-browser-check --kiosk "$url"
+exec "$navigateur" --user-data-dir="$profil" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --kiosk "$url"

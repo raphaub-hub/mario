@@ -179,3 +179,295 @@ Arcade.scenery = (() => {
 
   return { landscape, conduit, terrace };
 })();
+
+// Texte lisible sur n'importe quel fond : contour sombre épais puis remplissage.
+Arcade.outlined = function outlined(ctx, value, x, y, size, color = "#fff4dc", outline = "#1d1830", align = "center") {
+  ctx.font = "900 " + size + "px system-ui, sans-serif";
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(3, size * .2);
+  ctx.strokeStyle = outline;
+  ctx.strokeText(value, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(value, x, y);
+};
+
+Arcade.heart = function heart(ctx, x, y, size, color = "#ff5d73", outline = "#3a1830") {
+  const draw = (s, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * .9);
+    ctx.bezierCurveTo(x - s * 1.25, y + s * .05, x - s * .9, y - s * .95, x, y - s * .38);
+    ctx.bezierCurveTo(x + s * .9, y - s * .95, x + s * 1.25, y + s * .05, x, y + s * .9);
+    ctx.fill();
+  };
+  draw(size * 1.18, outline);
+  draw(size, color);
+  if (color !== "#4a3c52") Arcade.circle(ctx, x - size * .42, y - size * .25, size * .18, size * .13, "#ffffffaa");
+};
+
+// Le joueur utilise-t-il une manette ? app.js met à jour cette valeur.
+Arcade.device = "keys";
+Arcade.keyName = function keyName(action) {
+  const pad = Arcade.device === "pad";
+  return ({ action: pad ? "A" : "ESPACE", throw: pad ? "X" : "L", up: "↑", down: "↓", left: "←", right: "→" })[action] ?? action;
+};
+
+// Une touche dessinée, pour montrer quoi appuyer directement dans le jeu.
+Arcade.keycap = function keycap(ctx, x, y, action, options = {}) {
+  const { pressed = false, size = 26, glow = false } = options;
+  const text = Arcade.keyName(action);
+  const wide = text.length > 1;
+  const w = wide ? size * (.62 * text.length + .8) : size * 1.45;
+  const h = size * 1.45;
+  const lift = pressed ? 0 : size * .18;
+  if (glow) Arcade.box(ctx, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + lift + 12, "#fff3a866", 12);
+  Arcade.box(ctx, x - w / 2, y - h / 2 + size * .18, w, h, "#5c5a7a", 8);
+  Arcade.box(ctx, x - w / 2, y - h / 2 + size * .18 - lift, w, h, "#fbf3df", 8);
+  Arcade.box(ctx, x - w / 2 + 3, y - h / 2 + size * .18 - lift + 3, w - 6, h * .3, "#ffffff", 6);
+  Arcade.label(ctx, text, x, y + size * .2 - lift, wide ? size * .62 : size * .95, "#2a2440");
+  return w;
+};
+
+// Bulle de consigne : une touche + quelques mots, au-dessus d'un point.
+Arcade.prompt = function prompt(ctx, x, y, action, words, options = {}) {
+  const { pulse = 0, color = "#fff4dc", size = 22 } = options;
+  ctx.font = "900 " + size + "px system-ui, sans-serif";
+  const textWidth = words ? ctx.measureText(words).width : 0;
+  const keyWidth = action ? (Arcade.keyName(action).length > 1 ? size * (.62 * Arcade.keyName(action).length + .8) : size * 1.45) : 0;
+  const gap = action && words ? 12 : 0;
+  const w = keyWidth + gap + textWidth + 28;
+  const h = size * 2.3;
+  const scale = 1 + Math.sin(pulse * 8) * .04;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  Arcade.box(ctx, -w / 2, -h / 2, w, h, "#1b1d36e8", 12);
+  Arcade.polygon(ctx, [[-9, h / 2 - 1], [9, h / 2 - 1], [0, h / 2 + 10]], "#1b1d36e8");
+  let cursor = -w / 2 + 14;
+  if (action) {
+    Arcade.keycap(ctx, cursor + keyWidth / 2, -size * .14, action, { size, pressed: Math.sin(pulse * 6) > .6 });
+    cursor += keyWidth + gap;
+  }
+  if (words) Arcade.label(ctx, words, cursor, 0, size, color, "left");
+  ctx.restore();
+};
+
+Arcade.createFx = function createFx() {
+  const particles = [], popups = [], rings = [];
+  let shakeTime = 0, shakeDuration = 1, shakePower = 0;
+  let flashTime = 0, flashDuration = 1, flashColor = "#fff";
+  let freeze = 0, banner = null, clock = 0;
+  const fx = {
+    burst(x, y, options = {}) {
+      const { count = 12, colors = ["#fff4b0"], speed = 200, life = .55, size = 5, gravity = 420,
+        angle = -Math.PI / 2, spread = Math.PI * 2, shape = "square" } = options;
+      for (let i = 0; i < count && particles.length < 220; i++) {
+        const direction = angle + (Math.random() - .5) * spread;
+        const velocity = speed * (.45 + Math.random() * .75);
+        particles.push({ x, y, vx: Math.cos(direction) * velocity, vy: Math.sin(direction) * velocity,
+          life: life * (.7 + Math.random() * .5), max: life, size: size * (.7 + Math.random() * .6),
+          color: colors[i % colors.length], gravity, shape, spin: Math.random() * 6 });
+      }
+    },
+    ring(x, y, options = {}) {
+      const { color = "#fff4b0", radius = 60, life = .3, width = 6 } = options;
+      rings.push({ x, y, color, radius, life, max: life, width });
+    },
+    popup(x, y, text, options = {}) {
+      const { color = "#fff4dc", size = 30, life = 1, rise = 70, outline = "#1d1830" } = options;
+      popups.push({ x, y, text, color, size, life, max: life, rise, outline });
+    },
+    banner(text, options = {}) {
+      const { color = "#ffe27a", life = 1.2, size = 64, sub = "" } = options;
+      banner = { text, color, life, max: life, size, sub };
+    },
+    clearBanner() { banner = null; },
+    shake(power = 8, duration = .25) {
+      if (power >= shakePower * (shakeTime / shakeDuration)) {
+        shakePower = power;
+        shakeTime = shakeDuration = duration;
+      }
+    },
+    flash(color = "#ffffff", duration = .18) {
+      flashColor = color;
+      flashTime = flashDuration = duration;
+    },
+    hitstop(duration = .08) { freeze = Math.max(freeze, duration); },
+    get frozen() { return freeze > 0; },
+    get busy() { return particles.length + popups.length + rings.length; },
+    // Renvoie true pendant un gel d'impact : le jeu saute alors sa propre mise à jour.
+    step(dt) {
+      clock += dt;
+      shakeTime = Math.max(0, shakeTime - dt);
+      flashTime = Math.max(0, flashTime - dt);
+      if (banner) {
+        banner.life -= dt;
+        if (banner.life <= 0) banner = null;
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        popups[i].life -= dt;
+        if (popups[i].life <= 0) popups.splice(i, 1);
+      }
+      if (freeze > 0) {
+        freeze = Math.max(0, freeze - dt);
+        return true;
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.spin += dt * 8;
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= dt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
+      }
+      return false;
+    },
+    // Décalage de caméra dû au tremblement, à appliquer avant de dessiner la scène.
+    begin(ctx) {
+      ctx.save();
+      if (shakeTime > 0) {
+        const power = shakePower * (shakeTime / shakeDuration);
+        ctx.translate((Math.random() - .5) * 2 * power, (Math.random() - .5) * 2 * power);
+      }
+    },
+    end(ctx) { ctx.restore(); },
+    // Particules, anneaux et textes : coordonnées du monde du jeu.
+    draw(ctx) {
+      for (const ring of rings) {
+        const t = 1 - ring.life / ring.max;
+        ctx.globalAlpha = Math.max(0, 1 - t);
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = ring.width * (1 - t * .6);
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius * (.25 + t * .85), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (const p of particles) {
+        ctx.globalAlpha = Math.min(1, p.life / p.max * 2);
+        const s = p.size * (p.shape === "puff" ? 1 + (1 - p.life / p.max) * 2 : 1);
+        if (p.shape === "star") Arcade.star(ctx, p.x, p.y, s, p.color);
+        else if (p.shape === "puff" || p.shape === "dot") Arcade.circle(ctx, p.x, p.y, s, s, p.color);
+        else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
+      for (const pop of popups) {
+        const t = 1 - pop.life / pop.max;
+        const grow = t < .12 ? .5 + t / .12 * .7 : t < .22 ? 1.2 - (t - .12) / .1 * .2 : 1;
+        ctx.globalAlpha = Math.min(1, pop.life / pop.max * 3);
+        Arcade.outlined(ctx, pop.text, pop.x, pop.y - pop.rise * Math.sqrt(t), pop.size * grow, pop.color, pop.outline);
+      }
+      ctx.globalAlpha = 1;
+    },
+    // Éclair plein écran et grand bandeau central : coordonnées de l'écran.
+    drawScreen(ctx) {
+      if (flashTime > 0) {
+        ctx.globalAlpha = (flashTime / flashDuration) * .55;
+        ctx.fillStyle = flashColor;
+        ctx.fillRect(0, 0, Arcade.width, Arcade.height);
+        ctx.globalAlpha = 1;
+      }
+      if (banner) {
+        const t = 1 - banner.life / banner.max;
+        const pop = t < .15 ? .3 + t / .15 * .9 : t < .25 ? 1.2 - (t - .15) : 1.1 - Math.max(0, t - .85) * 3;
+        ctx.globalAlpha = Math.min(1, banner.life / banner.max * 5);
+        ctx.save();
+        ctx.translate(Arcade.width / 2, Arcade.height * .42);
+        ctx.scale(pop, pop);
+        ctx.rotate(Math.sin(clock * 3) * .02);
+        Arcade.outlined(ctx, banner.text, 0, 0, banner.size, banner.color);
+        if (banner.sub) Arcade.outlined(ctx, banner.sub, 0, banner.size * .85, banner.size * .42, "#fff4dc");
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+    }
+  };
+  return fx;
+};
+
+// Sacha, le héros, dessiné de la même façon dans toutes les salles.
+// pose : idle, run, jump, hurt, guard, attack, ko. Origine : entre les pieds.
+Arcade.drawSacha = function drawSacha(ctx, x, y, options = {}) {
+  const { facing = 1, pose = "idle", stride = 0, scale = 1, tint = null, lamp = false } = options;
+  const { box, circle, polygon } = Arcade;
+  const running = pose === "run";
+  const airborne = pose === "jump";
+  const gait = running ? Math.sin(stride) : 0;
+  const lift = airborne ? 2 : Math.abs(gait) * 2;
+  const paint = color => tint ?? color;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing * scale, scale);
+  if (pose === "hurt") ctx.rotate(-.28);
+  else if (pose === "ko") { ctx.translate(-14, 0); ctx.rotate(-1.35); }
+  else if (running) ctx.rotate(.11);
+  else if (pose === "attack") ctx.rotate(.08);
+
+  const backLeg = airborne ? -9 : pose === "guard" ? -6 : -gait * 8;
+  const frontLeg = airborne ? 9 : pose === "guard" ? 7 : gait * 8;
+  box(ctx, -8 + backLeg, -17 - lift, 8, 15, paint("#3b4566"), 3);
+  box(ctx, 1 + frontLeg, -16 + (airborne ? 2 : -lift), 8, 14, paint("#586180"), 3);
+  box(ctx, -9 + backLeg, -6 - lift, 11, 6, paint("#252f49"), 3);
+  box(ctx, 1 + frontLeg, -6 - lift, 12, 6, paint("#343c56"), 3);
+  box(ctx, -19, -36 - lift, 10, 20, paint("#5c4d83"), 4);
+  box(ctx, -18, -33 - lift, 4, 10, paint("#9a84bd"), 2);
+  box(ctx, -11, -34 - lift, 23, 21, paint("#ef9857"), 7);
+  box(ctx, -9, -18 - lift, 19, 5, paint("#76546b"), 2);
+
+  // Bras avant : il change selon la pose pour que l'action se lise.
+  if (pose === "guard") {
+    box(ctx, 6, -36 - lift, 14, 8, paint("#db794c"), 4);
+    box(ctx, 15, -40 - lift, 8, 16, paint("#db794c"), 4);
+    circle(ctx, 19, -41 - lift, 4.5, 4.5, paint("#ffdaac"));
+  } else if (pose === "attack") {
+    box(ctx, 6, -31 - lift, 22, 8, paint("#db794c"), 4);
+    circle(ctx, 29, -27 - lift, 4.5, 4.5, paint("#ffdaac"));
+  } else if (pose === "hurt" || pose === "ko") {
+    box(ctx, 2, -44 - lift, 8, 15, paint("#db794c"), 4);
+    circle(ctx, 6, -45 - lift, 4, 4, paint("#ffdaac"));
+  } else {
+    const wrist = airborne ? 6 : -gait * 5;
+    box(ctx, 5 + wrist, -30 - lift, 8, 14, paint("#db794c"), 4);
+    circle(ctx, 9 + wrist, -18 - lift, 4, 4, paint("#ffdaac"));
+  }
+  if (lamp) {
+    const lx = pose === "attack" ? 33 : pose === "guard" ? 20 : 11;
+    const ly = pose === "attack" ? -27 : pose === "guard" ? -47 : -15;
+    box(ctx, lx - 3, ly - lift - 5, 9, 10, paint("#8a6a3e"), 2);
+    box(ctx, lx + 4, ly - lift - 4, 4, 8, paint("#fff1a6"), 2);
+  }
+
+  const scarf = running ? 5 + Math.sin(stride) * 3 : pose === "hurt" ? 8 : 1;
+  polygon(ctx, [[-7,-39-lift],[-18,-38-lift],[-24-scarf,-33-lift],[-16,-30-lift],[-5,-34-lift]], paint("#8b64ab"));
+  box(ctx, -10, -38 - lift, 23, 6, paint("#aa77c1"), 3);
+  circle(ctx, 1, -45 - lift, 13, 12, paint("#ffd8a6"));
+  circle(ctx, 12, -43 - lift, 4, 3.3, paint("#eeb885"));
+  circle(ctx, -8, -43 - lift, 4, 4, paint("#ebb686"));
+  box(ctx, -14, -58 - lift, 27, 16, paint("#4c3a70"), 8);
+  box(ctx, -13, -52 - lift, 32, 6, paint("#664d88"), 3);
+  box(ctx, 1, -52 - lift, 14, 8, paint("#3f3c5a"), 3);
+  box(ctx, 4, -51 - lift, 8, 5, paint("#ffcc7b"), 2);
+  if (pose === "hurt" || pose === "ko") {
+    // Yeux plissés « > < » : on voit tout de suite qu'il a mal.
+    ctx.strokeStyle = "#343049";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(4, -46 - lift); ctx.lineTo(8, -43.5 - lift); ctx.lineTo(4, -41 - lift);
+    ctx.stroke();
+    circle(ctx, 8, -37 - lift, 2.4, 2, "#8a3d4f");
+  } else {
+    circle(ctx, 7, -43 - lift, 1.7, 2, "#343049");
+    if (pose === "attack" || pose === "guard") box(ctx, 3, -48 - lift, 7, 1.6, "#343049", 1);
+  }
+  ctx.restore();
+};
