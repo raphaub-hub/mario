@@ -615,9 +615,9 @@ Arcade.portrait = function portrait(ctx, file, x, y, size, options = {}) {
 // Sacha en buste (secours quand 01-sacha.png manque) : le personnage du jeu, agrandi et cadré.
 Arcade.sachaBust = function sachaBust(pose = "idle") {
   return (ctx, size) => {
-    const k = size / 72;
+    const k = size / 56;
     ctx.save();
-    ctx.translate(-k, -size * .08 + 45 * k);
+    ctx.translate(-k, -size * .1 + 45 * k);
     Arcade.drawSacha(ctx, 0, 0, { pose, scale: k, lamp: true });
     ctx.restore();
   };

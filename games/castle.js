@@ -57,6 +57,13 @@ Arcade.rooms.push({
       { x: 11.5, y: 13.5, type: "conduit", exit: { x: 10.9, y: 13.5, angle: Math.PI } },
       { x: 13.5, y: 13.5, type: "conduit", exit: { x: 13.5, y: 12.9, angle: -Math.PI / 2 } }
     ];
+    // Torches accrochées aux murs : elles vacillent et éclairent les briques autour d'elles.
+    const torches = [];
+    map.forEach((row, y) => [...row].forEach((value, x) => {
+      if (value !== "." || (x * 7 + y * 13) % 6 !== 0) return;
+      const side = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([dx, dy]) => map[y + dy][x + dx] === "#");
+      if (side) torches.push({ x: x + .5 + side[0] * .42, y: y + .5 + side[1] * .42, type: "torch", phase: x * 1.3 + y });
+    }));
     pipes[0].to = pipes[1];
     pipes[1].to = pipes[0];
     let pipeArmed = true, pipeTold = false;
@@ -76,6 +83,10 @@ Arcade.rooms.push({
     // Couleurs des murs calculées une seule fois (le Raspberry Pi n'a pas à refabriquer 1 200 chaînes par image).
     const wallColors = Array.from({ length: 101 }, (_, l) => "hsl(25 37% " + l + "%)");
     const doorColors = Array.from({ length: 101 }, (_, l) => "hsl(278 57% " + l + "%)");
+    const flagColors = [
+      Array.from({ length: 101 }, (_, l) => "hsl(352 62% " + l + "%)"),
+      Array.from({ length: 101 }, (_, l) => "hsl(222 55% " + l + "%)")
+    ];
     function cell(x, y) {
       return map[Math.floor(y)]?.[Math.floor(x)] ?? "#";
     }
@@ -302,7 +313,7 @@ Arcade.rooms.push({
       hud() {
         return [];
       },
-      debug: { player, ghosts, key, door, pipes, get hearts() { return hearts; }, get gotKey() { return gotKey; }, get lamp() { return lamp; }, get cooldown() { return cooldown; }, get fade() { return fade; }, get aimed() { return aimed; } },
+      debug: { player, ghosts, key, door, pipes, torches, get hearts() { return hearts; }, get gotKey() { return gotKey; }, get lamp() { return lamp; }, get cooldown() { return cooldown; }, get fade() { return fade; }, get aimed() { return aimed; } },
       draw(ctx, preview = false) {
         fx.begin(ctx);
         // Plafond de pierre : on est sous terre, pas de ciel.
@@ -316,6 +327,7 @@ Arcade.rooms.push({
         floor.addColorStop(1, "#3a554d");
         ctx.fillStyle = floor;
         ctx.fillRect(0, 250, 960, 250);
+        const nearTorches = torches.filter(torch => Math.abs(torch.x - player.x) + Math.abs(torch.y - player.y) < 7);
         for (let i = 0; i < rayCount; i++) {
           const offset = Math.atan((i * rayWidth + rayWidth / 2 - 480) / 610);
           const hit = ray(player.angle + offset);
@@ -328,7 +340,14 @@ Arcade.rooms.push({
           const edge = hit.edge - Math.floor(hit.edge);
           const lit = lamp && Math.abs(offset) <= beamAngle && hit.length <= beamRange;
           const glow = doorWall && gotKey ? Math.sin(time * 5) * 6 + 8 : 0;
-          const light = Math.max(19, (doorWall ? 54 : 51) - depth * 4.2 + (lit ? 15 : 0) - (hit.column ? 6 : 0) + glow);
+          const hx = player.x + Math.cos(player.angle + offset) * hit.length;
+          const hy = player.y + Math.sin(player.angle + offset) * hit.length;
+          let torchLight = 0;
+          for (const torch of nearTorches) {
+            const d = Math.abs(torch.x - hx) + Math.abs(torch.y - hy);
+            if (d < 1.8) torchLight += (1 - d / 1.8) * (13 + Math.sin(time * 9 + torch.phase) * 2.5);
+          }
+          const light = Math.max(19, (doorWall ? 54 : 51) - depth * 4.2 + (lit ? 15 : 0) - (hit.column ? 6 : 0) + glow + torchLight);
           const arch = (hit.x === 4 && hit.y === 1) || (hit.x + hit.y) % 7 === 0;
           const hasOpening = arch && !doorWall && edge > .18 && edge < .82;
           const windowTop = wallTop + wallHeight * (.15 + Math.pow((edge - .5) / .32, 2) * .15);
@@ -358,6 +377,19 @@ Arcade.rooms.push({
             ctx.fillRect(screenX, windowTop - trim, rayWidth, trim);
             ctx.fillRect(screenX, windowBottom, rayWidth, trim);
           }
+          // Bannières royales sur certains murs (rouge ou bleue, bord doré, pointe en bas).
+          const flag = !doorWall && !hasOpening && (hit.x * 5 + hit.y * 3) % 7 === 0 && edge > .32 && edge < .68;
+          if (flag) {
+            const colors = flagColors[(hit.x + hit.y) % 2];
+            const tip = .62 + .1 * (1 - Math.abs(edge - .5) / .18);
+            const trim = edge < .345 || edge > .655;
+            ctx.fillStyle = trim ? "#e8b84a" : colors[Math.max(0, Math.min(100, Math.round(light - 8)))];
+            ctx.fillRect(screenX, wallTop + wallHeight * .14, rayWidth, wallHeight * (tip - .14));
+            if (!trim && Math.abs(edge - .5) < .05) {
+              ctx.fillStyle = "#f2cf6a";
+              ctx.fillRect(screenX, wallTop + wallHeight * .3, rayWidth, wallHeight * .12);
+            }
+          }
           if (!doorWall) {
             ctx.fillStyle = (Math.floor(edge * 16) % 3 ? "#68984b" : "#8ab158");
             ctx.fillRect(screenX, wallTop, rayWidth, wallHeight * (.048 + Math.sin(edge * 37) * .012));
@@ -367,7 +399,7 @@ Arcade.rooms.push({
             ctx.fillRect(screenX, 250 - wallHeight * .06, rayWidth, wallHeight * .12);
           }
         }
-        const items = [...ghosts.filter(ghost => !ghost.dispersed || ghost.fade > 0), ...fungi, ...pipes];
+        const items = [...ghosts.filter(ghost => !ghost.dispersed || ghost.fade > 0), ...fungi, ...pipes, ...torches];
         if (!gotKey) items.push(key);
         for (const item of items.sort((a, b) => distance(b, player) - distance(a, player))) {
           const angle = Math.atan2(item.y - player.y, item.x - player.x) - player.angle;
@@ -383,7 +415,35 @@ Arcade.rooms.push({
             if (depth < depths[i]) ctx.rect(i * rayWidth, 0, rayWidth, 500);
           }
           ctx.clip();
-          if (item.type === "conduit") {
+          if (item.type === "torch") {
+            const wall = 380 / depth;
+            const ty = 250 - wall * .12;
+            const k = wall / 100;
+            const flick = Math.sin(time * 11 + item.phase) * .12 + Math.sin(time * 17 + item.phase * 2) * .08;
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const halo = ctx.createRadialGradient(cx, ty - 12 * k, 0, cx, ty - 12 * k, 42 * k * (1 + flick * .3));
+            halo.addColorStop(0, "#ffb85a66");
+            halo.addColorStop(.4, "#ff8a3a26");
+            halo.addColorStop(1, "#ff8a3a00");
+            ctx.fillStyle = halo;
+            ctx.fillRect(cx - 50 * k, ty - 62 * k, 100 * k, 100 * k);
+            ctx.restore();
+            box(ctx, cx - 3 * k, ty, 6 * k, 18 * k, "#4a3324", 2 * k);
+            box(ctx, cx - 6 * k, ty - 3 * k, 12 * k, 6 * k, "#6b4a30", 2 * k);
+            const flame = (w, h, color) => {
+              const top = ty - 3 * k - h * (1 + flick);
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.moveTo(cx + flick * w * 1.5, top);
+              ctx.bezierCurveTo(cx + w, top + h * .45, cx + w, ty - 3 * k, cx, ty - 2 * k);
+              ctx.bezierCurveTo(cx - w, ty - 3 * k, cx - w, top + h * .45, cx + flick * w * 1.5, top);
+              ctx.fill();
+            };
+            flame(7 * k, 22 * k, "#ff6a24");
+            flame(4.5 * k, 14 * k, "#ffc94a");
+            flame(2.2 * k, 7 * k, "#fff6d0");
+          } else if (item.type === "conduit") {
             // Posé exactement sur le sol (même projection que le bas des murs : 190 / distance).
             const floorY = 250 + 190 / depth;
             const pipeSize = Math.min(110, 190 / depth * .5);
@@ -581,6 +641,16 @@ Arcade.rooms.push({
     }
 
     function drawHud(ctx) {
+      // Portrait de Sacha qui réagit : content, inquiet quand une ombre approche, « aïe » quand elle touche.
+      const hurt = lostHeart > 0 || scare > 0;
+      const worried = !hurt && ghosts.some(ghost => !ghost.dispersed && distance(ghost, player) < 3 && inSight(ghost));
+      const mood = hurt ? ["02-sacha-aie.png", "hurt"] : worried ? ["03-sacha-peur.png", "guard"] : ["01-sacha.png", "idle"];
+      const shake = hurt ? Math.sin(time * 60) * 3 : 0;
+      Arcade.portrait(ctx, mood[0], 66 + shake, 434, 92, {
+        color: hurt ? "#c0304a" : worried ? "#7a3cff" : "#ff8a3d",
+        frame: hurt ? "#ff8a9a" : "#ffd23f",
+        fallback: Arcade.sachaBust(mood[1])
+      });
       box(ctx, 14, 12, 52 + maxHearts * 40, 48, "#1b1d36dd", 12);
       for (let i = 0; i < maxHearts; i++) {
         const full = i < hearts;
