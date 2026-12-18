@@ -2,11 +2,14 @@
 
 Arcade.rooms.push({
   id: "chateau", title: "Château des ombres", color: "#cdb4ff", genre: "Labyrinthe à la lampe",
-  briefing: "Descends dans les souterrains du château. Les champignons phosphorescents éclairent les couloirs. Cherche la clé dorée et vise les ombres avec ta lampe pour les faire disparaître.",
+  briefing: "Explore les souterrains du château. Trouve la clé dorée, puis la porte violette. Des ombres rôdent : vise-les et allume ta lampe pour les faire disparaître !",
+  goal: "Trouve la clé dorée !",
+  keys: [["↑ ↓", "Avancer / reculer"], ["← →", "Tourner"], ["Espace", "Allumer la lampe"]],
+  music: "chateau",
   controls: "↑ ↓ Avancer et reculer · ← → Tourner · Espace Éclairer les ombres",
   success: "Derrière la porte violette, Sacha trouve un plan du bourg. Quelqu’un y a indiqué le chemin du palais.",
   create(api) {
-    const { circle, box, label, distance } = Arcade;
+    const { circle, box, polygon, distance } = Arcade;
     const map = [
       "###############",
       "#...#.....#..D#",
@@ -56,6 +59,10 @@ Arcade.rooms.push({
       { x: 10.77, y: 5.74, type: "conduit" }
     ];
     let gotKey = false, hint = "", hintTime = 0, lamp = 0, cooldown = 0, time = 0, safety = 0;
+    const fx = Arcade.createFx();
+    const maxHearts = api.easy ? 5 : 3;
+    let hearts = maxHearts, lostHeart = 0, scare = 0, fade = 0, faded = false, stuck = 0, dispelled = 0;
+    let aimed = null, ghostSound = 0, doorOpen = 0, bump = 0;
     const seen = new Set();
     const beamAngle = api.easy ? .41 : .32;
     const beamRange = api.easy ? 4.5 : 3.8;
@@ -107,36 +114,127 @@ Arcade.rooms.push({
       if (dy && !solid(person.x - margin, person.y + dy + Math.sign(dy) * margin)
              && !solid(person.x + margin, person.y + dy + Math.sign(dy) * margin)) person.y += dy;
     }
+    // Prochaine case vers la cible (parcours en largeur dans le labyrinthe).
+    function guide(target) {
+      const start = Math.floor(player.x) + "," + Math.floor(player.y);
+      const goal = Math.floor(target.x) + "," + Math.floor(target.y);
+      const previous = new Map([[start, null]]);
+      const queue = [start];
+      while (queue.length) {
+        const current = queue.shift();
+        if (current === goal) break;
+        const [cx, cy] = current.split(",").map(Number);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const next = (cx + dx) + "," + (cy + dy);
+          if (previous.has(next) || ("#".includes(cell(cx + dx, cy + dy)) && next !== goal)) continue;
+          previous.set(next, current);
+          queue.push(next);
+        }
+      }
+      if (!previous.has(goal)) return null;
+      let step = goal;
+      while (previous.get(step) && previous.get(step) !== start) step = previous.get(step);
+      const [sx, sy] = step.split(",").map(Number);
+      return { x: sx + .5, y: sy + .5 };
+    }
+
+    function caught(ghost) {
+      hearts -= 1;
+      lostHeart = .7;
+      safety = 2.6;
+      scare = .8;
+      fx.flash("#7a3cff", .4);
+      fx.shake(14, .4);
+      api.sound("scare");
+      const away = Math.atan2(player.y - ghost.y, player.x - ghost.x);
+      for (let i = 0; i < 8; i++) move(player, Math.cos(away) * .1, Math.sin(away) * .1);
+      if (hearts <= 0) {
+        fade = 1.6;
+        faded = false;
+        message(gotKey ? "Plus de cœurs : retour à l’endroit de la clé" : "Plus de cœurs : retour à l’entrée");
+      } else {
+        message("Une ombre t’a touché ! Allume ta lampe face à elle.");
+      }
+    }
+
     return {
       update(dt, input) {
+        if (fx.step(dt)) return;
         time += dt;
-        lamp = Math.max(0, lamp - dt);
-        cooldown = Math.max(0, cooldown - dt);
-        safety = Math.max(0, safety - dt);
+        lostHeart = Math.max(0, lostHeart - dt);
+        scare = Math.max(0, scare - dt);
         hintTime = Math.max(0, hintTime - dt);
+        bump = Math.max(0, bump - dt);
+        if (doorOpen > 0) {
+          doorOpen -= dt;
+          if (doorOpen <= 0) api.win();
+          return;
+        }
+        if (fade > 0) {
+          fade -= dt;
+          if (!faded && fade < .8) {
+            faded = true;
+            Object.assign(player, gotKey ? { x: key.x, y: key.y, angle: -Math.PI / 2 } : { ...start, angle: .13 });
+            hearts = maxHearts;
+            safety = 3;
+            fx.banner(gotKey ? "RETOUR À LA CLÉ" : "RETOUR À L’ENTRÉE", { life: 1.4, size: 46, color: "#d9c2ff" });
+          }
+          return;
+        }
+        lamp = Math.max(0, lamp - dt);
+        const wasCooling = cooldown > 0;
+        cooldown = Math.max(0, cooldown - dt);
+        if (wasCooling && !cooldown) api.sound("blip");
+        safety = Math.max(0, safety - dt);
+        stuck += dt;
         player.angle += input.x * dt * 2.42;
         const pace = -input.y * dt * 2.72;
+        const before = player.x + player.y;
         move(player, Math.cos(player.angle) * pace, Math.sin(player.angle) * pace);
-        seen.add(Math.floor(player.x) + ":" + Math.floor(player.y));
-        if (input.pressed("action") && !cooldown) {
-          lamp = api.easy ? 2.3 : 1.55;
-          cooldown = api.easy ? 3 : 4;
-          api.sound(620);
+        if (pace && Math.abs(player.x + player.y - before) < Math.abs(pace) * .2 && !bump) bump = .25;
+        // La mini-carte dévoile les couloirs que Sacha voit devant lui, pas seulement ceux où il marche.
+        for (let i = -4; i <= 4; i++) {
+          const angle = player.angle + i * .16;
+          for (let step = 0; step < 4.5; step += .35) {
+            const x = player.x + Math.cos(angle) * step, y = player.y + Math.sin(angle) * step;
+            if (solid(x, y)) {
+              if (cell(x, y) === "D") seen.add(Math.floor(x) + ":" + Math.floor(y));
+              break;
+            }
+            seen.add(Math.floor(x) + ":" + Math.floor(y));
+          }
         }
+        if (input.pressed("action")) {
+          if (!cooldown) {
+            lamp = api.easy ? 2.3 : 1.55;
+            cooldown = api.easy ? 3 : 4;
+            api.sound("lamp");
+          } else {
+            api.sound("miss");
+            message("La lampe recharge… attends que le cercle soit plein.");
+          }
+        }
+        aimed = null;
+        let closest = Infinity;
         for (const ghost of ghosts) {
           if (ghost.dispersed) {
             ghost.fade = Math.max(0, ghost.fade - dt);
             continue;
           }
-          if (lamp && beamReaches(ghost)) {
+          const reach = beamReaches(ghost);
+          if (reach && !aimed) aimed = ghost;
+          if (lamp && reach) {
             ghost.dispersed = true;
             ghost.fade = fadeDuration;
-            message("Ombre dissipée !");
-            api.sound(860);
+            dispelled += 1;
+            fx.popup(480, 170, dispelled === 1 ? "BRAVO, OMBRE DISSIPÉE !" : "OMBRE DISSIPÉE !", { color: "#fff3a0", size: 34 });
+            api.sound("dispel");
             continue;
           }
-          const close = distance(ghost, player) < 3.1;
-          if (close) {
+          const gap = distance(ghost, player);
+          closest = Math.min(closest, gap);
+          ghost.chasing = gap < 3.1;
+          if (ghost.chasing) {
             const angle = Math.atan2(player.y - ghost.y, player.x - ghost.x);
             const retreat = lamp > 0 || safety > 0;
             const walk = dt * (retreat ? -1.65 : api.easy ? .42 : .86);
@@ -146,31 +244,43 @@ Arcade.rooms.push({
             move(ghost, dt * .43 * ghost.direction, 0);
             if (previous === ghost.x) ghost.direction *= -1;
           }
-          if (distance(ghost, player) < .57 && !lamp && !safety) {
-            safety = 5;
-            if (!api.easy) Object.assign(player, gotKey ? { x: key.x, y: key.y, angle: -Math.PI / 2 } : { ...start, angle: .13 });
-            message(api.easy ? "L’ombre s’éloigne. Continue !" : "L’ombre t’a fait reculer. Essaie la lampe !");
-            api.sound(140);
-          }
+          if (distance(ghost, player) < .57 && !lamp && !safety) caught(ghost);
+        }
+        ghostSound -= dt;
+        if (closest < 3.1 && ghostSound <= 0 && !safety) {
+          api.sound("ghost");
+          ghostSound = .6 + closest * .4;
         }
         if (!gotKey && distance(key, player) < .62) {
           gotKey = true;
-          message("Clé trouvée ! Rejoins la porte violette.");
-          api.sound(820);
+          stuck = 0;
+          fx.banner("CLÉ TROUVÉE !", { sub: "Maintenant, la porte violette", life: 2 });
+          fx.flash("#ffe27a", .25);
+          api.sound("key");
         }
         if (distance(door, player) < 1) {
-          if (gotKey) api.win();
-          else message("La porte réclame la clé dorée.");
+          if (gotKey) {
+            doorOpen = 1.2;
+            fx.banner("LA PORTE S’OUVRE !", { life: 1.2, size: 52, color: "#d9b8ff" });
+            api.sound("door");
+          } else if (hintTime <= 0) {
+            message("La porte est fermée : il faut la clé dorée !");
+            api.sound("door");
+          }
         }
       },
       hud() {
-        return [gotKey ? "Clé récupérée" : "Trouver la clé", hintTime > 0 ? hint : "Porte violette", cooldown ? "Lampe · " + Math.ceil(cooldown) + " s" : "Lampe prête"];
+        return [];
       },
+      debug: { player, ghosts, key, door, get hearts() { return hearts; }, get gotKey() { return gotKey; }, get lamp() { return lamp; }, get cooldown() { return cooldown; }, get fade() { return fade; }, get aimed() { return aimed; } },
       draw(ctx, preview = false) {
-        ctx.save();
-        ctx.scale(1, .84);
-        Arcade.scenery.landscape(ctx, Math.sin(player.angle) * 425);
-        ctx.restore();
+        fx.begin(ctx);
+        // Plafond de pierre : on est sous terre, pas de ciel.
+        const ceiling = ctx.createLinearGradient(0, 0, 0, 250);
+        ceiling.addColorStop(0, "#120f1c");
+        ceiling.addColorStop(1, "#2e2638");
+        ctx.fillStyle = ceiling;
+        ctx.fillRect(0, 0, 960, 250);
         const floor = ctx.createLinearGradient(0, 250, 0, 500);
         floor.addColorStop(0, "#223b43");
         floor.addColorStop(1, "#3a554d");
@@ -187,7 +297,8 @@ Arcade.rooms.push({
           const screenX = i * rayWidth;
           const edge = hit.edge - Math.floor(hit.edge);
           const lit = lamp && Math.abs(offset) <= beamAngle && hit.length <= beamRange;
-          const light = Math.max(19, (doorWall ? 54 : 51) - depth * 4.2 + (lit ? 15 : 0) - (hit.column ? 6 : 0));
+          const glow = doorWall && gotKey ? Math.sin(time * 5) * 6 + 8 : 0;
+          const light = Math.max(19, (doorWall ? 54 : 51) - depth * 4.2 + (lit ? 15 : 0) - (hit.column ? 6 : 0) + glow);
           const arch = (hit.x === 4 && hit.y === 1) || (hit.x + hit.y) % 7 === 0;
           const hasOpening = arch && !doorWall && edge > .18 && edge < .82;
           const windowTop = wallTop + wallHeight * (.15 + Math.pow((edge - .5) / .32, 2) * .15);
@@ -220,6 +331,10 @@ Arcade.rooms.push({
           if (!doorWall) {
             ctx.fillStyle = (Math.floor(edge * 16) % 3 ? "#68984b" : "#8ab158");
             ctx.fillRect(screenX, wallTop, rayWidth, wallHeight * (.048 + Math.sin(edge * 37) * .012));
+          } else if (edge > .3 && edge < .7) {
+            // Serrure dorée sur la porte violette.
+            ctx.fillStyle = "#ffd071";
+            ctx.fillRect(screenX, 250 - wallHeight * .06, rayWidth, wallHeight * .12);
           }
         }
         const items = [...ghosts.filter(ghost => !ghost.dispersed || ghost.fade > 0), ...fungi];
@@ -231,7 +346,7 @@ Arcade.rooms.push({
           const cx = 480 + Math.tan(angle) * 610;
           const size = Math.min(245, 204 / depth);
           if (cx + size < 0 || cx - size >= 960) continue;
-          const cy = item.type === "key" ? 250 + size * .5 : 252 + Math.sin(time * 4) * 6;
+          const cy = item.type === "key" ? 250 + size * .35 + Math.sin(time * 3) * size * .05 : 250 + Math.sin(time * 4 + item.x) * 6;
           ctx.save();
           ctx.beginPath();
           for (let i = Math.max(0, Math.floor((cx - size) / rayWidth)); i < Math.min(rayCount, Math.ceil((cx + size) / rayWidth)); i++) {
@@ -245,10 +360,7 @@ Arcade.rooms.push({
             circle(ctx, cx, base - size * .26, size * .52, size * .43, "#8de1c62b");
             Arcade.mushroom(ctx, cx, base, size / 52, "#7cd3ae");
           } else if (item.type === "key") {
-            circle(ctx, cx - size * .23, cy, size * .24, size * .24, "#ffd071");
-            circle(ctx, cx - size * .23, cy, size * .1, size * .1, "#5e4d59");
-            box(ctx, cx - size * .04, cy - size * .06, size * .53, size * .13, "#ffd071");
-            box(ctx, cx + size * .32, cy, size * .11, size * .19, "#ffd071");
+            drawKey(ctx, cx, cy, size);
           } else if (item.dispersed) {
             const bloom = 1 - item.fade / fadeDuration;
             ctx.globalAlpha = item.fade / fadeDuration;
@@ -256,23 +368,23 @@ Arcade.rooms.push({
             for (let i = 0; i < 6; i++) {
               const direction = i * Math.PI / 3;
               const spread = size * (.21 + .42 * bloom);
-              Arcade.star(ctx, cx + Math.cos(direction) * spread, cy + Math.sin(direction) * spread,
-                size * .077, "#fff3ad");
+              Arcade.star(ctx, cx + Math.cos(direction) * spread, cy + Math.sin(direction) * spread, size * .077, "#fff3ad");
             }
+            ctx.globalAlpha = 1;
           } else {
-            circle(ctx, cx, cy, size * .48, size * .58, "#2b233d");
-            circle(ctx, cx - size * .15, cy - size * .08, size * .065, size * .085, "#ffdcad");
-            circle(ctx, cx + size * .15, cy - size * .08, size * .065, size * .085, "#ffdcad");
+            drawGhost(ctx, cx, cy, size, item.chasing, item === aimed && !cooldown);
           }
           ctx.restore();
         }
         if (lamp) {
-          const beam = ctx.createRadialGradient(480, 250, 22, 480, 250, 610 * Math.tan(beamAngle));
-          beam.addColorStop(0, "#ffe6ab56");
-          beam.addColorStop(.55, "#ffe6ab24");
+          const reach = 610 * Math.tan(beamAngle);
+          const beam = ctx.createRadialGradient(480, 250, 22, 480, 250, reach);
+          beam.addColorStop(0, "#ffe6ab66");
+          beam.addColorStop(.55, "#ffe6ab2a");
           beam.addColorStop(1, "#ffe6ab00");
           ctx.fillStyle = beam;
           ctx.fillRect(0, 0, 960, 500);
+          polygon(ctx, [[790, 470], [820, 470], [480 + reach, 250 - reach * .6], [480 - reach, 250 - reach * .6]], "#fff1b022");
         }
         const shade = ctx.createRadialGradient(480, 246, 78, 480, 246, 545);
         shade.addColorStop(0, "#ffd49812");
@@ -280,25 +392,213 @@ Arcade.rooms.push({
         ctx.fillStyle = shade;
         ctx.fillRect(0, 0, 960, 500);
         if (preview) {
-          circle(ctx, 778, 226, 58, 76, "#272039");
-          circle(ctx, 756, 218, 9, 12, "#ffe2a8");
-          circle(ctx, 800, 218, 9, 12, "#ffe2a8");
+          drawGhost(ctx, 778, 226, 150, true, false);
           circle(ctx, 388, 371, 98, 70, "#8de1c63b");
           Arcade.mushroom(ctx, 366, 417, 2.8, "#7cd3ae");
           Arcade.mushroom(ctx, 428, 416, 1.6, "#a18fcb");
+          fx.end(ctx);
           return;
         }
-        const s = 9, mx = 803, my = 346;
-        box(ctx, mx - 6, my - 6, 147, 147, "#0b1322ed");
-        map.forEach((row, y) => [...row].forEach((value, x) => {
-          if (value === "#" || (!api.easy && !seen.has(x + ":" + y))) return;
-          box(ctx, mx + x * s, my + y * s, s - 1, s - 1, value === "K" && !gotKey ? "#ffd16f" : value === "D" ? "#bf99ec" : "#566783", 1);
-        }));
-        circle(ctx, mx + door.x*s, my + door.y*s, 3.5, 3.5, "#bd92ec");
-        circle(ctx, mx + player.x*s, my + player.y*s, 3.5, 3.5, "#8ae8df");
-        circle(ctx, mx + (player.x + Math.cos(player.angle)*.57)*s, my + (player.y + Math.sin(player.angle)*.57)*s, 2, 2, "#8ae8df");
-        label(ctx, "✦", 480, 250, 12, "#fff0bd");
+        drawDanger(ctx);
+        drawCrosshair(ctx);
+        drawLamp(ctx);
+        if (scare > 0) {
+          ctx.globalAlpha = scare / .8 * .85;
+          drawGhost(ctx, 480, 270, 430 + (1 - scare / .8) * 120, true, false);
+          ctx.globalAlpha = 1;
+          Arcade.outlined(ctx, "BOUH !", 480, 120, 64, "#e2ccff", "#2a1450");
+        }
+        fx.draw(ctx);
+        fx.end(ctx);
+        drawHud(ctx);
+        if (fade > 0) {
+          ctx.globalAlpha = Math.min(1, fade > .8 ? (1.6 - fade) / .5 : fade / .6);
+          ctx.fillStyle = "#06040c";
+          ctx.fillRect(0, 0, 960, 500);
+          ctx.globalAlpha = 1;
+        }
+        if (doorOpen > 0) {
+          ctx.globalAlpha = Math.min(1, (1.2 - doorOpen) / 1.2);
+          ctx.fillStyle = "#f4e8ff";
+          ctx.fillRect(0, 0, 960, 500);
+          ctx.globalAlpha = 1;
+        }
+        fx.drawScreen(ctx);
       }
     };
+
+    // Une ombre : un drap violet lumineux, des yeux jaunes, sourcils froncés quand elle te suit.
+    function drawGhost(ctx, cx, cy, size, chasing, targeted) {
+      const r = size * .4;
+      circle(ctx, cx, cy, r * 1.6, r * 1.7, targeted ? "#fff1a033" : "#a070ff26");
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * .15, r, Math.PI, 0);
+      ctx.lineTo(cx + r, cy + r * .85);
+      const bumps = 4;
+      for (let i = 0; i < bumps; i++) {
+        const x0 = cx + r - (i + .5) * (2 * r / bumps);
+        const x1 = cx + r - (i + 1) * (2 * r / bumps);
+        ctx.quadraticCurveTo(x0, cy + r * (1.15 + Math.sin(time * 8 + i) * .08), x1, cy + r * .85);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#4b3480";
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, size * .025);
+      ctx.strokeStyle = targeted ? "#fff1a0" : "#c9a8ff";
+      ctx.stroke();
+      for (const side of [-1, 1]) {
+        circle(ctx, cx + side * r * .36, cy - r * .2, r * .2, r * .26, "#ffe36e");
+        circle(ctx, cx + side * r * .32, cy - r * .14, r * .09, r * .12, "#2a1a40");
+      }
+      if (chasing) {
+        ctx.strokeStyle = "#1a1030";
+        ctx.lineWidth = Math.max(2, r * .09);
+        ctx.beginPath();
+        ctx.moveTo(cx - r * .6, cy - r * .58); ctx.lineTo(cx - r * .16, cy - r * .42);
+        ctx.moveTo(cx + r * .6, cy - r * .58); ctx.lineTo(cx + r * .16, cy - r * .42);
+        ctx.stroke();
+        circle(ctx, cx, cy + r * .32, r * .2, r * .14, "#1a1030");
+        if (size > 40 && size < 300) Arcade.outlined(ctx, "!", cx, cy - r * 1.55, Math.min(60, size * .3), "#ff8fa8", "#3a1030");
+      }
+    }
+
+    function drawKey(ctx, cx, cy, size) {
+      const k = size * 1.25;
+      circle(ctx, cx, cy, k * .5, k * .5, "#ffe58a2e");
+      circle(ctx, cx - k * .23, cy, k * .24, k * .24, "#b8862e");
+      circle(ctx, cx - k * .23, cy, k * .21, k * .21, "#ffd071");
+      circle(ctx, cx - k * .23, cy, k * .09, k * .09, "#5e4d59");
+      box(ctx, cx - k * .04, cy - k * .06, k * .53, k * .13, "#ffd071");
+      box(ctx, cx + k * .32, cy, k * .11, k * .19, "#ffd071");
+      box(ctx, cx + k * .16, cy, k * .08, k * .14, "#ffd071");
+      const twinkle = (Math.sin(time * 5) + 1) / 2;
+      Arcade.star(ctx, cx - k * .35, cy - k * .2, k * (.04 + twinkle * .07), "#ffffff");
+      Arcade.star(ctx, cx + k * .4, cy - k * .12, k * (.03 + (1 - twinkle) * .06), "#ffffff");
+    }
+
+    // Ombres proches mais hors de vue : halo violet et flèche au bord de l'écran.
+    function drawDanger(ctx) {
+      let near = Infinity;
+      for (const ghost of ghosts) {
+        if (ghost.dispersed) continue;
+        const gap = distance(ghost, player);
+        if (gap > 3.1) continue;
+        near = Math.min(near, gap);
+        let rel = Math.atan2(ghost.y - player.y, ghost.x - player.x) - player.angle;
+        rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+        if (Math.abs(rel) < .62) continue;
+        const side = Math.sign(rel);
+        const x = side > 0 ? 920 : 40;
+        const pulse = 1 + Math.sin(time * 10) * .12;
+        ctx.save();
+        ctx.translate(x, 250);
+        ctx.scale(side * pulse, pulse);
+        polygon(ctx, [[-18, -30], [18, 0], [-18, 30]], "#b48cff");
+        ctx.restore();
+        Arcade.outlined(ctx, "!", x - side * 4, 300, 30, "#ff8fa8", "#3a1030");
+      }
+      if (near < 3.1 && !safety) {
+        const strength = (1 - near / 3.1) * (.55 + Math.sin(time * 9) * .25);
+        const edge = ctx.createRadialGradient(480, 250, 220, 480, 250, 560);
+        edge.addColorStop(0, "#6a2cff00");
+        edge.addColorStop(1, "#6a2cff");
+        ctx.globalAlpha = Math.max(0, strength);
+        ctx.fillStyle = edge;
+        ctx.fillRect(0, 0, 960, 500);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function drawCrosshair(ctx) {
+      const total = api.easy ? 3 : 4;
+      const ready = !cooldown;
+      const locked = ready && aimed;
+      const r = locked ? 26 + Math.sin(time * 12) * 3 : 18;
+      ctx.lineWidth = locked ? 5 : 3;
+      ctx.strokeStyle = "#00000066";
+      ctx.beginPath();
+      ctx.arc(480, 250, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = locked ? "#ffe36e" : ready ? "#fff4dc" : "#7fe3d0";
+      ctx.beginPath();
+      ctx.arc(480, 250, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (ready ? 1 : 1 - cooldown / total));
+      ctx.stroke();
+      if (locked) {
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2;
+          box(ctx, 480 + Math.cos(a) * (r + 10) - 4, 250 + Math.sin(a) * (r + 10) - 4, 8, 8, "#ffe36e", 2);
+        }
+        if (dispelled < 2) Arcade.prompt(ctx, 480, 330, "action", "Éclaire-la !", { pulse: time, color: "#ffe36e" });
+      } else {
+        circle(ctx, 480, 250, 3, 3, "#fff4dc");
+      }
+    }
+
+    // La lampe tenue en main, en bas à droite : elle brille quand on l'allume.
+    function drawLamp(ctx) {
+      const sway = Math.sin(time * 2) * 4;
+      const x = 805, y = 440 + sway + bump * 20;
+      if (lamp) circle(ctx, x + 2, y - 52, 70, 60, "#fff1b044");
+      box(ctx, x - 40, y + 12, 80, 80, "#e0a77a", 26);
+      box(ctx, x - 22, y - 30, 44, 58, "#6b4f35", 8);
+      box(ctx, x - 26, y - 62, 52, 36, "#8a6a3e", 10);
+      box(ctx, x - 18, y - 56, 36, 24, lamp ? "#fffbe0" : cooldown ? "#6f6a5a" : "#ffe9a0", 8);
+      box(ctx, x - 30, y - 68, 60, 10, "#4b3a2a", 4);
+    }
+
+    function drawHud(ctx) {
+      box(ctx, 14, 12, 52 + maxHearts * 40, 48, "#1b1d36dd", 12);
+      for (let i = 0; i < maxHearts; i++) {
+        const full = i < hearts;
+        const popping = !full && i === hearts && lostHeart > 0;
+        if (popping) ctx.globalAlpha = lostHeart / .7;
+        Arcade.heart(ctx, 44 + i * 40, 36, 13 * (popping ? 1 + (1 - lostHeart / .7) * .8 : 1), full || popping ? "#ff5d73" : "#4a3c52");
+        ctx.globalAlpha = 1;
+      }
+      const kx = 80 + maxHearts * 40;
+      box(ctx, kx, 12, 60, 48, "#1b1d36dd", 12);
+      if (gotKey) drawKey(ctx, kx + 30, 36, 34);
+      else {
+        ctx.globalAlpha = .35;
+        drawKey(ctx, kx + 30, 36, 34);
+        ctx.globalAlpha = 1;
+      }
+      // Boussole vers la clé puis la porte (toujours en découverte, sinon si l'équipe tourne en rond).
+      if (api.easy || stuck > 60) {
+        const target = gotKey ? door : key;
+        const next = guide(target);
+        if (next) {
+          const rel = Math.atan2(next.y - player.y, next.x - player.x) - player.angle;
+          box(ctx, 420, 10, 120, 84, "#1b1d36dd", 14);
+          ctx.save();
+          ctx.translate(480, 44);
+          ctx.rotate(rel + Math.PI / 2);
+          polygon(ctx, [[0, -24], [16, 6], [5, 2], [5, 20], [-5, 20], [-5, 2], [-16, 6]], gotKey ? "#d9b8ff" : "#ffd071");
+          ctx.restore();
+          Arcade.outlined(ctx, gotKey ? "Porte" : "Clé", 480, 80, 15, "#fff4dc", "#1b1d36");
+        }
+      }
+      if (hintTime > 0) {
+        ctx.font = "900 20px system-ui, sans-serif";
+        const w = ctx.measureText(hint).width + 36;
+        ctx.globalAlpha = Math.min(1, hintTime * 2);
+        box(ctx, 480 - w / 2, 410, w, 44, "#1b1d36ee", 12);
+        Arcade.outlined(ctx, hint, 480, 433, 20, "#fff4dc", "#1b1d36");
+        ctx.globalAlpha = 1;
+      }
+      const s = 9, mx = 803, my = 14;
+      box(ctx, mx - 6, my - 6, 147, 147, "#0b1322ed", 10);
+      map.forEach((row, y) => [...row].forEach((value, x) => {
+        if (value === "#" || (!api.easy && !seen.has(x + ":" + y))) return;
+        box(ctx, mx + x * s, my + y * s, s - 1, s - 1, value === "K" && !gotKey ? "#ffd16f" : value === "D" ? "#bf99ec" : "#566783", 1);
+      }));
+      const pulse = gotKey ? 3.5 + Math.sin(time * 6) * 1.5 : 3.5;
+      circle(ctx, mx + door.x * s, my + door.y * s, pulse, pulse, "#d9b8ff");
+      for (const ghost of ghosts) {
+        if (!ghost.dispersed && distance(ghost, player) < 4) circle(ctx, mx + ghost.x * s, my + ghost.y * s, 3, 3, "#ff8fd8");
+      }
+      circle(ctx, mx + player.x * s, my + player.y * s, 3.5, 3.5, "#8ae8df");
+      circle(ctx, mx + (player.x + Math.cos(player.angle) * .57) * s, my + (player.y + Math.sin(player.angle) * .57) * s, 2, 2, "#8ae8df");
+    }
   }
 });
