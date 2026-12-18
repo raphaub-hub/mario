@@ -565,6 +565,20 @@ Arcade.portraitImage = function portraitImage(file) {
   return image && image.complete && image.naturalWidth ? image : null;
 };
 
+// Personnages en jeu (assets/sprites), même principe : null tant que l'image manque.
+Arcade.sprites = {};
+Arcade.spriteImage = function spriteImage(file) {
+  if (typeof Image === "undefined" || !Arcade.spriteFiles?.includes(file)) return null;
+  if (!(file in Arcade.sprites)) {
+    const image = new Image();
+    Arcade.sprites[file] = image;
+    image.onerror = () => { Arcade.sprites[file] = null; };
+    image.src = "assets/sprites/" + file;
+  }
+  const image = Arcade.sprites[file];
+  return image && image.complete && image.naturalWidth ? image : null;
+};
+
 // Médaillon biseauté (cadre doré, fond en dégradé) avec un portrait dedans.
 // fallback(ctx, size) dessine le personnage centré en (0, 0) quand l'image manque.
 Arcade.portrait = function portrait(ctx, file, x, y, size, options = {}) {

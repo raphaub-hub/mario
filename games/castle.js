@@ -521,9 +521,23 @@ Arcade.rooms.push({
       }
     };
 
-    // Une ombre : un drap violet lumineux, des yeux jaunes, sourcils froncés quand elle te suit.
+    // Une ombre : l'image assets/sprites/ombre*.png si elle est là, sinon un drap violet
+    // dessiné en code (yeux jaunes, sourcils froncés quand elle te suit).
     function drawGhost(ctx, cx, cy, size, chasing, targeted) {
       const r = size * .4;
+      const image = Arcade.spriteImage(chasing ? "ombre-fachee.png" : "ombre.png") || Arcade.spriteImage("ombre-fachee.png");
+      if (image) {
+        // Image dessinée : elle flotte et ondule ; halo jaune quand la lampe la vise.
+        circle(ctx, cx, cy, r * 1.6, r * 1.7, targeted ? "#fff1a055" : chasing ? "#ff5a8a26" : "#a070ff26");
+        const side = size * 1.08;
+        ctx.save();
+        ctx.translate(cx, cy + Math.sin(time * 3 + cx * .01) * size * .03);
+        ctx.scale(1 + Math.sin(time * 5) * .025, 1 - Math.sin(time * 5) * .02);
+        ctx.drawImage(image, -side / 2, -side * .52, side, side);
+        ctx.restore();
+        if (chasing && size > 40 && size < 300) Arcade.outlined(ctx, "!", cx, cy - side * .62, Math.min(60, size * .3), "#ff8fa8", "#3a1030");
+        return;
+      }
       circle(ctx, cx, cy, r * 1.6, r * 1.7, targeted ? "#fff1a033" : "#a070ff26");
       ctx.beginPath();
       ctx.arc(cx, cy - r * .15, r, Math.PI, 0);
