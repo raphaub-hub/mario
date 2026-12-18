@@ -11,7 +11,7 @@ Ouvrir `index.html` dans Chromium ou un navigateur de bureau récent. Tous les f
 La page d’accueil présente les quatre jeux. Une fois un jeu choisi, le poste reste sur ce jeu, comme une borne d’arcade :
 
 1. **Écran titre** animé du jeu : « Espace pour jouer » (bouton A sur la manette).
-2. **Niveaux** : 2 pour le circuit, 3 pour la ville et pour le duel, 1 seul pour le château, déjà assez long. Chaque partie dure environ 3 minutes. Entre deux niveaux, un écran « Niveau 2 » s’affiche quelques secondes.
+2. **Niveaux** : 2 pour le circuit, 3 pour la ville et pour le duel, 1 seul pour le château, déjà assez long. Une partie complète dure environ 3 minutes pour un enfant qui découvre (mesure automatique : `npm run durees -- debutant` dans `tests`, entre 2 min 15 et 2 min 40 pour un joueur simulé qui connaît déjà les lieux). Entre deux niveaux, un écran « Niveau 2 » s’affiche quelques secondes.
 3. **Défaite** : « Continuer ? » relance le même niveau ; sans réponse au bout de 10 secondes, retour à l’écran titre.
 4. **Victoire** : le texte de l’histoire reste affiché, puis retour seul à l’écran titre après 14 secondes (ou « Joueur suivant »).
 
@@ -25,7 +25,7 @@ Chaque partie commence par un compte à rebours « 3, 2, 1, partez ! » qui rapp
 | --- | --- | --- | --- |
 | 1 | Circuit des comètes | Niveau 1 : rejoindre la grille à pied, puis franchir l’arrivée en kart. Niveau 2 : course plus longue et plus rapide au coucher du soleil | Saute sur les monstres pour les écraser : les toucher de côté retire un cœur (sans cœur, on repart du drapeau). Près du conduit vert, ↓ ouvre une salle secrète. En kart, attrape les étoiles, évite bananes et bombes. Espace déclenche le turbo, L (X sur Xbox, carré sur PlayStation) lance une carapace. |
 | 2 | Château des ombres | Trouver la clé et ouvrir la porte violette dans un labyrinthe en vue subjective | Au départ, suivre le mur gauche. Après la clé, la sortie est au coin supérieur droit du plan ; raccourci : le tuyau vert au fond du cul-de-sac en bas, à droite de la clé, fait ressortir juste au pied du couloir de la porte. Quand le viseur devient jaune sur une ombre, appuyer sur Espace. Une ombre qui touche retire un cœur ; sans cœur, retour à l’entrée. |
-| 3 | Le bourg des lucioles | Une mission par niveau : rallumer la tour, livrer un colis en kart, reproduire le signal du poste (5 flèches) | Suivre les flèches jaunes. La bulle au-dessus de chaque lieu dit ce que fait Espace. Au poste, regarder les flèches s’allumer puis les refaire. |
+| 3 | Le bourg des lucioles | Une mission par niveau : trouver 3 batteries (atelier, marché, quai) pour la tour radio ; livrer 3 colis en kart (quai, poste, tour) ; reproduire 3 signaux de 4, 5 puis 6 flèches | Suivre les flèches jaunes. La bulle au-dessus de chaque lieu dit ce que fait Espace. Au poste, regarder les flèches s’allumer puis les refaire. |
 | 4 | Duel contre la princesse | Niveau 1 : une manche contre une Élyre plus lente. Niveaux 2 et 3 : deux manches, Élyre de plus en plus rapide (aura rouge au niveau 3). Mica est libéré à la fin du niveau 3 | Quand le « ! » rouge apparaît, maintenir ↓. Quand la princesse a des étoiles autour de la tête, frapper avec Espace. |
 
 Clavier avec flèches et Espace, ou manette à disposition standard avec croix ou stick gauche, bouton principal A / Croix et Start pour la pause. Sur la manette, appuyer sur un bouton pour que le navigateur la détecte. Le bouton principal lance les parties depuis l’écran titre et répond à « Continuer ? ». Un clavier ou une souris reste utile à l’animateur.

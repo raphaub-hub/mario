@@ -18,7 +18,7 @@ Arcade.rooms.push({
     const { circle, box, polygon, label, clamp } = Arcade;
     const level = api.level ?? 1;
     const sunset = level >= 2;
-    const finish = sunset ? 5000 : 3500;
+    const finish = sunset ? 6000 : 4000;
     const lookahead = 340;
     const horizon = 168;
     const lanes = [-.78, -.39, 0, .39, .78];

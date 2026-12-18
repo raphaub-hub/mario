@@ -23,6 +23,8 @@ Arcade.rooms.push({
     const level = api.level ?? 1;
     const lastLevel = level >= 3;
     const winsNeeded = level === 1 ? 1 : 2;
+    // Élyre encaisse un peu plus à chaque niveau.
+    const rivalHealth = [120, 150, 170][Math.min(2, level - 1)];
     const fx = Arcade.createFx();
     const tune = {
       windup: easy ? 1.1 : .8,      // temps d'annonce avant le coup du ruban
@@ -60,9 +62,9 @@ Arcade.rooms.push({
     let player, rival;
 
     function newRound() {
-      player = { x: 250, y: floor, vy: 0, kb: 0, hp: maxHealth, shown: maxHealth, facing: 1,
+      player = { x: 250, y: floor, vy: 0, kb: 0, hp: maxHealth, shown: maxHealth, max: maxHealth, facing: 1,
         guard: false, attack: 0, cooldown: 0, hurt: 0, stride: 0, moving: false };
-      rival = { x: 710, kb: 0, hp: maxHealth, shown: maxHealth, facing: -1, state: "rest",
+      rival = { x: 710, kb: 0, hp: rivalHealth, shown: rivalHealth, max: rivalHealth, facing: -1, state: "rest",
         timer: round === 1 ? 1.2 : 1.6, pattern: 0, reach: tune.shortRibbon, hurt: 0, guarding: false,
         struck: false, result: "recover", stride: 0 };
       if (round > 1) fx.banner("MANCHE " + round, { sub: "Combat !", life: 1.5, size: 60 });
@@ -658,7 +660,7 @@ Arcade.rooms.push({
         const bx = right ? x + 14 : x + 78, by = 47, bw = 308, bh = 20;
         box(ctx, bx - 3, by - 3, bw + 6, bh + 6, "#0b0a18", 8);
         box(ctx, bx, by, bw, bh, "#2a2440", 6);
-        const ghost = bw * fighter.shown / maxHealth, fill = bw * fighter.hp / maxHealth;
+        const ghost = bw * fighter.shown / fighter.max, fill = bw * fighter.hp / fighter.max;
         const low = fighter.hp > 0 && fighter.hp <= 30;
         const blink = low && Math.floor(elapsed * 6) % 2 === 0;
         const base = low ? "#ff4a3d" : color;
