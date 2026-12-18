@@ -31,7 +31,7 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
   const fx = Arcade.createFx();
   let elapsed = 0, secret = false, savedX = 0, count = 0;
   let hearts = maxHearts, hurt = 0, invulnerable = 0, knockback = 0, respawn = 0, lostHeart = 0;
-  let coyote = 0, jumpBuffer = 0, checkpoint = 85, stomped = 0, wasGrounded = true;
+  let coyote = 0, jumpBuffer = 0, checkpoint = 85, stomped = 0, wasGrounded = true, squash = 0;
 
   function collect(coin, x, y) {
     coin.found = true;
@@ -74,10 +74,19 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     api.sound("power");
   }
 
+  // Pièce qui tourne sur elle-même, avec un éclat qui passe.
   function drawCoin(ctx, x, y) {
-    circle(ctx, x, y, 13, 16, "#bd6f34");
-    circle(ctx, x, y - 2, 11, 14, "#ffd367");
-    box(ctx, x - 2, y - 10, 4, 17, "#fff0a5", 2);
+    const turn = Math.cos(elapsed * 5 + x * .05);
+    const w = Math.max(.18, Math.abs(turn));
+    circle(ctx, x, y + 18, 9 * w + 3, 3, "#23495140");
+    circle(ctx, x, y, 13 * w + 1.5, 16, "#a85a26");
+    const face = ctx.createLinearGradient(x - 12 * w, y - 14, x + 12 * w, y + 14);
+    face.addColorStop(0, "#fff3b0");
+    face.addColorStop(.45, "#ffd23f");
+    face.addColorStop(1, "#e08a1e");
+    circle(ctx, x, y - 1, 11 * w, 14, face);
+    if (w > .45) box(ctx, x - 2 * w, y - 9, 4 * w, 16, turn > 0 ? "#fff6c8" : "#c9731f", 2);
+    if (Math.sin(elapsed * 3 + x) > .92) Arcade.star(ctx, x + 8, y - 12, 5, "#ffffff");
   }
 
   function drawHero(ctx) {
@@ -86,7 +95,15 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     circle(ctx, x, grounded ? y + 1 : Math.min(ground, y + 7), grounded ? 20 : 13, 4, "#23495160");
     if (invulnerable > 0 && hurt <= 0 && Math.floor(invulnerable * 12) % 2) return;
     const pose = hurt > 0 || respawn > 0 ? "hurt" : !grounded ? "jump" : running ? "run" : "idle";
+    // Étiré en montant, tassé à l'atterrissage : le saut a du ressort.
+    const sx = squash > 0 ? 1 + squash * 1.4 : !grounded && player.vy < -200 ? .9 : 1;
+    const sy = squash > 0 ? 1 - squash * 1.4 : !grounded && player.vy < -200 ? 1.1 : 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.translate(-x, -y);
     Arcade.drawSacha(ctx, x, y, { facing, pose, stride, tint: hurt > 0 && Math.floor(hurt * 20) % 2 ? "#ffd0d6" : null });
+    ctx.restore();
   }
 
   function drawMonster(ctx, monster) {
@@ -201,6 +218,24 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     sky.addColorStop(1, "#a3f1e5");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 960, 500);
+    // Soleil et ses rayons qui tournent doucement.
+    const sunX = 820 - camera * .05, sunY = 70;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.rotate(elapsed * .15);
+    ctx.fillStyle = "#fff6c01f";
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(-22, -220); ctx.lineTo(22, -220);
+      ctx.fill();
+    }
+    ctx.restore();
+    const sun = ctx.createRadialGradient(sunX - 8, sunY - 8, 4, sunX, sunY, 46);
+    sun.addColorStop(0, "#fffbe0");
+    sun.addColorStop(.6, "#ffe27a");
+    sun.addColorStop(1, "#ffe27a00");
+    circle(ctx, sunX, sunY, 46, 46, sun);
 
     for (const [worldX, y, size] of [[115, 87, 67], [416, 59, 48], [761, 89, 84], [1088, 63, 54], [1220, 96, 43]]) {
       const x = worldX - camera * .27;
@@ -390,6 +425,8 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
         player.vy = 0;
         player.grounded = true;
       }
+      if (player.grounded && !wasGrounded) squash = .16;
+      squash = Math.max(0, squash - dt);
       if (player.grounded && !wasGrounded && falling > 250) {
         fx.burst(player.x, player.y, { count: 6, colors: ["#e9f6d0", "#c9e6a8"], speed: 90, angle: -Math.PI / 2, spread: Math.PI, gravity: 200, shape: "puff", size: 4, life: .35 });
       }
