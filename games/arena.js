@@ -234,7 +234,7 @@ Arcade.rooms.push({
       circle(ctx, x, floor + 4, 46, 10, "#15233caa");
       ctx.save();
       ctx.translate(x, y);
-      if (state === "ko") { ctx.translate(0, -8); ctx.rotate(-facing * 1.25); }
+      if (state === "ko") { ctx.scale(1.08, .7); ctx.rotate(-facing * .18); }
       else if (rival.hurt > 0) ctx.rotate(-facing * .22);
       else ctx.rotate(sway);
       ctx.scale(facing, 1);
@@ -315,7 +315,7 @@ Arcade.rooms.push({
       if (state === "dizzy" || state === "ko") {
         for (let i = 0; i < 3; i++) {
           const a = elapsed * 5 + i * Math.PI * 2 / 3;
-          Arcade.star(ctx, x + Math.cos(a) * 30, y - 170 + Math.sin(a) * 9, 8, "#ffe27a");
+          Arcade.star(ctx, x + Math.cos(a) * 30, y - (state === "ko" ? 125 : 170) + Math.sin(a) * 9, 8, "#ffe27a");
         }
       }
       if (rival.guarding) {
