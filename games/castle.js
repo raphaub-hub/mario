@@ -70,6 +70,9 @@ Arcade.rooms.push({
     const rayWidth = 4;
     const rayCount = 960 / rayWidth;
     const depths = new Float32Array(rayCount);
+    // Couleurs des murs calculées une seule fois (le Raspberry Pi n'a pas à refabriquer 1 200 chaînes par image).
+    const wallColors = Array.from({ length: 101 }, (_, l) => "hsl(25 37% " + l + "%)");
+    const doorColors = Array.from({ length: 101 }, (_, l) => "hsl(278 57% " + l + "%)");
     function cell(x, y) {
       return map[Math.floor(y)]?.[Math.floor(x)] ?? "#";
     }
@@ -314,7 +317,7 @@ Arcade.rooms.push({
             const end = start + wallHeight / 5;
             const joint = (edge * 4 + course * .5) % 1;
             const shade = light - (joint < .075 ? 9 : (Math.floor(edge * 4 + course * .5) % 3) * 3);
-            ctx.fillStyle = doorWall ? 'hsl(278 57% ' + shade + '%)' : 'hsl(25 37% ' + shade + '%)';
+            ctx.fillStyle = (doorWall ? doorColors : wallColors)[Math.max(0, Math.min(100, Math.round(shade)))];
             if (!hasOpening || end <= windowTop || start >= windowBottom) {
               ctx.fillRect(screenX, start, rayWidth, end - start + .4);
             } else {

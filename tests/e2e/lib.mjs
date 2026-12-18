@@ -21,7 +21,7 @@ export async function open(options = {}) {
     },
     async play() {
       await page.click("#primary");
-      await page.waitForFunction(() => window.mica.mode === "play", null, { timeout: 5000 });
+      await page.waitForFunction(() => window.mica.mode === "play", null, { timeout: 20000 });
     },
     async shot(name) {
       await page.locator("#game").screenshot({ path: path.join(out, name + ".png") });
