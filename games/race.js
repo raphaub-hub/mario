@@ -4,7 +4,7 @@ Arcade.rooms.push({
   id: "course", title: "Circuit des comètes", color: "#ffd176", genre: "Course-poursuite",
   briefing: "Cours jusqu’à la ligne de départ en sautant sur les monstres, puis fais la course en kart contre sept pilotes. Attrape les étoiles, évite les bananes et les bombes !",
   goal: "Cours jusqu’au DÉPART →",
-  keys: [["← →", "Courir / tourner"], ["↑", "Sauter / accélérer"], ["↓", "Passage secret / freiner"], ["Espace", "Turbo en kart"], ["L", "Lancer une carapace"]],
+  keys: [["← →", "Courir / tourner"], ["↑ Espace", "Sauter"], ["↓", "Passage secret"], ["Espace", "Turbo (en kart)"], ["L", "Carapace (en kart)"]],
   music: "course",
   controls: "← → Courir ou diriger · ↑ Sauter ou accélérer · ↓ Passage secret ou frein · Espace Sauter ou turbo · L Lancer une carapace",
   success: "Au bout du circuit, Sacha reconnaît le fanion de Mica. Il flotte à l’entrée du château.",
@@ -196,7 +196,7 @@ Arcade.rooms.push({
       api.sound(impact.sound);
       const kart = project(lane, distance + 17);
       fx.hitstop(.07);
-      fx.popup(kart.x, kart.y - 120, impact.label, { color: impact.color, size: 40, life: 1.2 });
+      fx.popup(kart.x, kart.y - 120, impact.label, { key: "kart", color: impact.color, size: 40, life: 1.2 });
       if (kind === "banana") {
         spin = Math.PI * 4;
         spinTime = spinTotal = slowTime;
@@ -363,7 +363,7 @@ Arcade.rooms.push({
           turboTime = 2.5;
           api.sound("turbo");
           const kart = project(lane, distance + 17);
-          fx.popup(kart.x, kart.y - 120, "TURBO !", { color: "#7fe3d0", size: 40 });
+          fx.popup(kart.x, kart.y - 120, "TURBO !", { key: "kart", color: "#7fe3d0", size: 40 });
         }
         turboCharge = Math.min(1, turboCharge + dt / 9);
         let target = finished ? 60 : input.down("up") ? 104 : input.down("down") ? 30 : 73;
@@ -391,7 +391,7 @@ Arcade.rooms.push({
             speed = Math.max(speed, 127);
             api.sound("power");
             const kart = project(lane, distance + 17);
-            fx.popup(kart.x, kart.y - 120, "ÉTOILE !", { color: "#ffd45e", size: 40 });
+            fx.popup(kart.x, kart.y - 120, "ÉTOILE !", { key: "kart", color: "#ffd45e", size: 40 });
             fx.burst(kart.x, kart.y - 40, { count: 14, colors: ["#fff07c", "#ffaf48", "#ffffff"], speed: 260, shape: "star", size: 7, gravity: 100 });
           } else {
             slow(item.kind);
@@ -400,7 +400,7 @@ Arcade.rooms.push({
         const rank = currentRank();
         if (!finished && rank < lastRank && rankCooldown <= 0) {
           const kart = project(lane, distance + 17);
-          fx.popup(kart.x + 90, kart.y - 70, "Dépassé ! " + ordinal(rank), { color: "#9ff0b0", size: 24, life: .9 });
+          fx.popup(kart.x + 90, kart.y - 70, "Dépassé ! " + ordinal(rank), { key: "kart", color: "#9ff0b0", size: 24, life: .9 });
           api.sound("blip");
           rankCooldown = .5;
         }
@@ -471,7 +471,7 @@ Arcade.rooms.push({
           else drawKart(ctx, point.x, point.y, 13 + 80 * point.scale, item, item.slow ? .17 : 0, Boolean(item.shellHit), item.spin ? Math.cos(item.spin * Math.PI * 4) : 1);
         }
         // Premières rencontres : une petite bulle explique quoi faire.
-        if (!preview && countdown <= 0) {
+        if (!preview && countdown <= 0 && !fx.bannerActive) {
           const firstStar = items.find(item => item.kind === "star");
           const firstBanana = items.find(item => item.kind === "banana");
           for (const [item, words, done] of [[firstStar, "Attrape l’étoile !", taught.star], [firstBanana, "Évite la banane !", taught.banana]]) {

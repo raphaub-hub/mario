@@ -85,3 +85,9 @@ kbd { display: inline-grid; place-items: center; min-width: 2em; height: 2em; pa
   color: #2a2440; background: #fbf3df; border-radius: 7px; box-shadow: 0 .22em 0 #5c5a7a; }
 kbd.wide { min-width: 4.6em; font-size: .8em; height: 2.3em; }
 .panel .eyebrow { margin-bottom: 2px; }
+/* Mode kiosque (?salle=) ou plein écran : le jeu prend toute la place disponible sur la télé. */
+body.big main { width: calc(100% - 24px); max-width: none; }
+body.big .topbar { padding: 8px 0; }
+body.big .room-heading { padding: 6px 0; }
+body.big .room-heading h1 { font-size: clamp(1.2rem, 2.4vw, 2rem); }
+body.big #station { max-width: none; width: min(100%, calc((100svh - 150px) * 1.92)); }

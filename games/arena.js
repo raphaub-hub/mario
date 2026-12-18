@@ -54,7 +54,7 @@ Arcade.rooms.push({
       fx.flash("#ff2244", .22);
       fx.burst(cx, cy, { count: 18, colors: ["#ff5470", "#ffffff", "#ffb3c0"], speed: 330, shape: "star", size: 7 });
       fx.ring(cx, cy, { color: "#ff6b81", radius: 90, width: 8 });
-      fx.popup(player.x, floor - 175, "AÏE ! -" + amount, { color: "#ff6b7f", size: 38 });
+      fx.popup(player.x, floor - 175, "AÏE ! -" + amount, { key: "sacha", color: "#ff6b7f", size: 38 });
       api.sound("hurt");
     }
 
@@ -64,10 +64,10 @@ Arcade.rooms.push({
         api.sound("block");
         rival.kb = -rival.facing * 120;
         fx.burst(contactX, contactY, { count: 10, colors: ["#bfe9ff", "#ffffff"], speed: 220, size: 5 });
-        fx.popup(rival.x, floor - 190, "BLOQUÉ !", { color: "#a9ddff", size: 30 });
-        if (lessons.blocked++ < 3) {
+        fx.popup(rival.x, floor - 190, "BLOQUÉ !", { key: "elyre", color: "#a9ddff", size: 30 });
+        if (lessons.blocked++ < 1) {
           fx.popup(player.x, floor - 200, rival.state === "windup" ? "Pare d’abord son ruban !" : "Attends qu’elle attaque !",
-            { size: 22, life: 1.8, rise: 30 });
+            { key: "sacha", size: 22, life: 1.8, rise: 30 });
         }
         return;
       }
@@ -83,7 +83,7 @@ Arcade.rooms.push({
       fx.shake(dizzy ? 11 : 7, .25);
       fx.burst(contactX, contactY, { count: dizzy ? 22 : 14, colors: ["#fff6b0", "#ffd45e", "#ffffff"], speed: 340, shape: "star", size: 7 });
       fx.ring(contactX, contactY, { color: "#ffe680", radius: dizzy ? 110 : 80, width: 8 });
-      fx.popup(rival.x, floor - 190, (dizzy ? "SUPER ! -" : "-") + amount, { color: "#ffd45e", size: dizzy ? 42 : 34 });
+      fx.popup(rival.x, floor - 190, (dizzy ? "SUPER ! -" : "-") + amount, { key: "elyre", color: "#ffd45e", size: dizzy ? 42 : 34 });
       api.sound("hit");
     }
 
@@ -112,7 +112,7 @@ Arcade.rooms.push({
         player.cooldown = .36;
         api.sound("lamp");
         if (Math.abs(rival.x - player.x) <= tune.reach && player.y > floor - 95) hurtRival();
-        else if (lessons.far++ < 3) fx.popup(player.x, floor - 175, "Trop loin !", { size: 26, color: "#fff4dc" });
+        else if (lessons.far++ < 2) fx.popup(player.x, floor - 175, "Trop loin !", { key: "sacha", size: 26, color: "#fff4dc" });
       }
     }
 
@@ -151,7 +151,7 @@ Arcade.rooms.push({
         if (!rival.struck && length >= gap - 22) {
           rival.struck = true;
           if (player.y < floor - 62) {
-            fx.popup(player.x, floor - 200, "ESQUIVÉ !", { color: "#a8f0ff", size: 34 });
+            fx.popup(player.x, floor - 200, "ESQUIVÉ !", { key: "sacha", color: "#a8f0ff", size: 34 });
             api.sound("select");
             lessons.guard += 1;
           } else if (player.guard) {
@@ -162,7 +162,7 @@ Arcade.rooms.push({
             fx.hitstop(.08);
             fx.ring(sx, floor - 75, { color: "#9fe6ff", radius: 95, width: 9 });
             fx.burst(sx, floor - 75, { count: 14, colors: ["#bff1ff", "#ffffff", "#7fd6ff"], speed: 300, size: 6 });
-            fx.popup(player.x, floor - 195, "PARÉ !", { color: "#9fe6ff", size: 42 });
+            fx.popup(player.x, floor - 195, "PARÉ !", { key: "sacha", color: "#9fe6ff", size: 42 });
             api.sound("parry");
           } else {
             hurtPlayer(rival.reach > 150 ? tune.hurtLong : tune.hurtShort);
@@ -184,8 +184,9 @@ Arcade.rooms.push({
         player.x += side * push;
         rival.x -= side * push;
       }
-      player.x = clamp(player.x, 60, 900);
-      rival.x = clamp(rival.x, 60, 900);
+      // Le combat reste loin des bords : personnages et textes toujours visibles.
+      player.x = clamp(player.x, 110, 850);
+      rival.x = clamp(rival.x, 110, 850);
     }
 
     function ribbonLength() {

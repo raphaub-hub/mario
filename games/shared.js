@@ -207,6 +207,12 @@ Arcade.heart = function heart(ctx, x, y, size, color = "#ff5d73", outline = "#3a
   if (color !== "#4a3c52") Arcade.circle(ctx, x - size * .42, y - size * .25, size * .18, size * .13, "#ffffffaa");
 };
 
+// Décalage horizontal de la caméra (jeu à défilement) pour garder textes et bulles dans l'écran.
+Arcade.screenOffset = function screenOffset(ctx) {
+  const matrix = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+  return matrix && typeof matrix.e === "number" ? matrix.e : 0;
+};
+
 // Le joueur utilise-t-il une manette ? app.js met à jour cette valeur.
 Arcade.device = "keys";
 Arcade.keyName = function keyName(action) {
@@ -240,11 +246,16 @@ Arcade.prompt = function prompt(ctx, x, y, action, words, options = {}) {
   const w = keyWidth + gap + textWidth + 28;
   const h = size * 2.3;
   const scale = 1 + Math.sin(pulse * 8) * .04;
+  // La bulle reste toujours dans l'écran, même si son point d'ancrage est au bord.
+  const offset = Arcade.screenOffset(ctx);
+  const tail = x;
+  x = Math.min(Math.max(x + offset, w / 2 + 6), Arcade.width - w / 2 - 6) - offset;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
   Arcade.box(ctx, -w / 2, -h / 2, w, h, "#1b1d36e8", 12);
-  Arcade.polygon(ctx, [[-9, h / 2 - 1], [9, h / 2 - 1], [0, h / 2 + 10]], "#1b1d36e8");
+  const tip = Math.min(Math.max(tail - x, -w / 2 + 16), w / 2 - 16);
+  Arcade.polygon(ctx, [[tip - 9, h / 2 - 1], [tip + 9, h / 2 - 1], [tip, h / 2 + 10]], "#1b1d36e8");
   let cursor = -w / 2 + 14;
   if (action) {
     Arcade.keycap(ctx, cursor + keyWidth / 2, -size * .14, action, { size, pressed: Math.sin(pulse * 6) > .6 });
@@ -275,14 +286,21 @@ Arcade.createFx = function createFx() {
       const { color = "#fff4b0", radius = 60, life = .3, width = 6 } = options;
       rings.push({ x, y, color, radius, life, max: life, width });
     },
+    // `key` : un nouveau texte du même personnage remplace l'ancien au lieu de s'empiler.
     popup(x, y, text, options = {}) {
-      const { color = "#fff4dc", size = 30, life = 1, rise = 70, outline = "#1d1830" } = options;
-      popups.push({ x, y, text, color, size, life, max: life, rise, outline });
+      const { color = "#fff4dc", size = 30, life = 1, rise = 70, outline = "#1d1830", key = null } = options;
+      if (key) {
+        for (let i = popups.length - 1; i >= 0; i--) if (popups[i].key === key) popups.splice(i, 1);
+      }
+      popups.push({ x, y, text, color, size, life, max: life, rise, outline, key });
     },
+    // Un grand bandeau efface les petits textes : un seul message à lire à la fois.
     banner(text, options = {}) {
       const { color = "#ffe27a", life = 1.2, size = 64, sub = "" } = options;
       banner = { text, color, life, max: life, size, sub };
+      popups.length = 0;
     },
+    get bannerActive() { return Boolean(banner); },
     clearBanner() { banner = null; },
     shake(power = 8, duration = .25) {
       if (power >= shakePower * (shakeTime / shakeDuration)) {
@@ -365,7 +383,11 @@ Arcade.createFx = function createFx() {
         const t = 1 - pop.life / pop.max;
         const grow = t < .12 ? .5 + t / .12 * .7 : t < .22 ? 1.2 - (t - .12) / .1 * .2 : 1;
         ctx.globalAlpha = Math.min(1, pop.life / pop.max * 3);
-        Arcade.outlined(ctx, pop.text, pop.x, pop.y - pop.rise * Math.sqrt(t), pop.size * grow, pop.color, pop.outline);
+        ctx.font = "900 " + pop.size + "px system-ui, sans-serif";
+        const half = ctx.measureText(pop.text).width * .6 + 8;
+        const offset = Arcade.screenOffset(ctx);
+        const px = Math.min(Math.max(pop.x + offset, half), Arcade.width - half) - offset;
+        Arcade.outlined(ctx, pop.text, px, Math.max(pop.size * .7, pop.y - pop.rise * Math.sqrt(t)), pop.size * grow, pop.color, pop.outline);
       }
       ctx.globalAlpha = 1;
     },

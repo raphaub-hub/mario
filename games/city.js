@@ -58,6 +58,7 @@ Arcade.rooms.push({
     }
     function finish(id, text) {
       completion.add(id);
+      timeLeft = 0;
       api.sound("mission");
       fx.banner("MISSION RÉUSSIE !", { sub: text + " · " + completion.size + " / 3", life: 2, size: 56 });
       fx.burst(player.x, player.y - 20, { count: 24, colors: ["#ffd45e", "#7fe3d0", "#ff9fbb", "#ffffff"], speed: 280, shape: "star", size: 7 });
@@ -74,7 +75,7 @@ Arcade.rooms.push({
         onRoof = false;
         Object.assign(player, { x: ladder.x, y: ladder.y });
       } };
-      const site = near(43, sites);
+      const site = near(56, sites);
       const resident = !car && near(34, residents);
       if (resident) return { label: "Parler à " + resident.name, x: resident.x, y: resident.y - 30, run() {
         resident.talk = 4.5;
@@ -105,7 +106,7 @@ Arcade.rooms.push({
         } };
         if (site.id === "quai" && packageHeld) return car
           ? { ...at, label: "Livrer le colis", run() { packageHeld = false; delivery = 0; finish("delivery", "Colis livré au quai"); } }
-          : { ...at, label: "Livrer le colis", run() { say("Il faut livrer en kart ! Va chercher un kart garé."); api.sound("door"); } };
+          : { ...at, label: "Il faut un kart !", run() { say("Le colis se livre en kart : va chercher un kart garé."); api.sound("door"); } };
         if (site.id === "quai" && !completion.has("delivery")) return { ...at, label: "Regarder", run() { say("Les colis sont au marché."); } };
         if (site.id === "poste" && !completion.has("signal")) return { ...at, label: "Envoyer le signal", run: startSignal };
       }
@@ -141,10 +142,6 @@ Arcade.rooms.push({
 
     function updateSignal(dt, input) {
       signal.t += dt;
-      if (input.pressed("action") && signal.phase !== "show") {
-        signal = null;
-        return;
-      }
       if (signal.phase === "show") {
         const step = Math.floor(signal.t / .65);
         if (step !== signal.played && step < orders.length) {
@@ -276,7 +273,6 @@ Arcade.rooms.push({
         Arcade.label(ctx, glyph, x, y, 38, text);
       }
       if (signal.phase === "input") Arcade.label(ctx, "Utilise les flèches ← ↑ →", 480, 320, 18, "#bdc9dc");
-      Arcade.label(ctx, signal.phase === "show" ? "" : "Espace pour quitter", 480, 352, 15, "#8b97b4");
     }
 
     function drawHud(ctx) {
@@ -429,6 +425,17 @@ Arcade.rooms.push({
         fx.begin(ctx);
         drawCity(ctx);
         cars.forEach(item => vehicle(ctx, item, item === car));
+        for (const npc of residents) if (npc.talk > 0) drawSpeech(ctx, npc);
+        // Repère sous le héros pour le retrouver d'un coup d'œil.
+        const ring = 20 + Math.sin(time * 5) * 3;
+        ctx.strokeStyle = "#ffe27a";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(player.x, player.y + 6, ring * 1.2, ring * .6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (time < 6 && !signal) {
+          Arcade.outlined(ctx, "TOI", player.x, player.y - 62 - Math.abs(Math.sin(time * 4)) * 6, 20, "#ffe27a", "#1b1d36");
+        }
         if (!car) {
           drawSachaTop(ctx, player.x, player.y, 1.3);
           if (battery) drawIcon(ctx, "battery-gold", player.x, player.y - 26, 20);
@@ -439,6 +446,7 @@ Arcade.rooms.push({
           const hurry = delivery <= 8 && Math.floor(time * 6) % 2 === 0;
           box(ctx, player.x - 26, player.y - 52, 52, 9, "#1b1d36", 4);
           box(ctx, player.x - 25, player.y - 51, 50 * share, 7, hurry ? "#ff6b6b" : "#7fe3a8", 3);
+          outlined(ctx, Math.ceil(delivery) + " s", player.x + 46, player.y - 48, 16, hurry ? "#ff8a8a" : "#fff4dc", "#1b1d36");
         }
         if (!signal && !win) {
           for (const target of targets()) {
@@ -448,7 +456,6 @@ Arcade.rooms.push({
             polygon(ctx, [[target.x - 15, ty - 17], [target.x + 15, ty - 17], [target.x, ty + 1]], "#ffd45e");
           }
         }
-        for (const npc of residents) if (npc.talk > 0) drawSpeech(ctx, npc);
         fx.draw(ctx);
         if (!signal && !win) {
           const option = available();

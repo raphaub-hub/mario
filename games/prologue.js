@@ -26,7 +26,7 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     { center: 1310, base: 258, range: 48, pace: 2.1, phase: 1.5, width: 20, height: 27, species: "glider", coat: "#e5ba69" },
     { center: 1495, base: ground, range: 54, pace: 1.83, phase: 1.7, width: 26, height: 41, species: "beetle", coat: "#738cc9" }
   ].map(monster => ({ ...monster, x: monster.center, y: monster.base, active: true, poof: 0, squash: 0 }));
-  const flag = { x: 862, reached: false };
+  const flag = { x: 628, reached: false };
   const maxHearts = api.easy ? 5 : 3;
   const fx = Arcade.createFx();
   let elapsed = 0, secret = false, savedX = 0, count = 0;
@@ -53,7 +53,7 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     fx.shake(9, .25);
     fx.flash("#ff2244", .18);
     fx.burst(player.x, player.y - 30, { count: 14, colors: ["#ff5470", "#ffffff", "#ffb3c0"], speed: 260, shape: "star", size: 6 });
-    fx.popup(player.x, player.y - 78, "AÏE !", { color: "#ff6b7f", size: 34 });
+    fx.popup(player.x, player.y - 78, "AÏE !", { key: "sacha", color: "#ff6b7f", size: 34 });
     api.sound("hurt");
     if (hearts <= 0) {
       respawn = 1.4;
@@ -82,7 +82,7 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
 
   function drawHero(ctx) {
     const { x, y, facing, grounded, running, stride } = player;
-    if (respawn > 0 && respawn < 1.1) return;
+    if (respawn > 0 && respawn < .35) return;
     circle(ctx, x, grounded ? y + 1 : Math.min(ground, y + 7), grounded ? 20 : 13, 4, "#23495160");
     if (invulnerable > 0 && hurt <= 0 && Math.floor(invulnerable * 12) % 2) return;
     const pose = hurt > 0 || respawn > 0 ? "hurt" : !grounded ? "jump" : running ? "run" : "idle";
@@ -490,7 +490,7 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
       return;
     }
     const first = monsters[0];
-    if (!stomped && first.active && Math.abs(first.x - player.x) < 320) {
+    if (!stomped && first.active && first.x > player.x - 10 && first.x - player.x < 320) {
       Arcade.prompt(ctx, first.x, first.y - first.height - 52, "up", "Saute dessus !", { pulse: elapsed });
     }
     if (Math.abs(player.x - pipeX) < 90) {

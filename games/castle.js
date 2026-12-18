@@ -40,7 +40,6 @@ Arcade.rooms.push({
     if (!api.easy) {
       patrols.push(
         { x: 2.5, y: 9.5, direction: -1 },
-        { x: 11.5, y: 5.5, direction: -1 },
         { x: 13.5, y: 4.5, direction: 1 }
       );
     }
@@ -67,6 +66,7 @@ Arcade.rooms.push({
     const beamAngle = api.easy ? .41 : .32;
     const beamRange = api.easy ? 4.5 : 3.8;
     const fadeDuration = .45;
+    const lampRecharge = api.easy ? 2 : 2.5;
     const rayWidth = 4;
     const rayCount = 960 / rayWidth;
     const depths = new Float32Array(rayCount);
@@ -103,12 +103,16 @@ Arcade.rooms.push({
       const bearing = Math.atan2(ghost.y - player.y, ghost.x - player.x);
       return Math.cos(bearing - player.angle) >= Math.cos(beamAngle) && ray(bearing).length >= length;
     }
+    function inSight(ghost) {
+      const gap = distance(ghost, player);
+      return ray(Math.atan2(ghost.y - player.y, ghost.x - player.x)).length >= gap;
+    }
     function message(text) {
       hint = text;
       hintTime = 3.8;
     }
-    function move(person, dx, dy) {
-      const margin = .17;
+    // Sacha garde un peu de distance avec les murs : l'écran ne se remplit jamais de brique.
+    function move(person, dx, dy, margin = .17) {
       if (dx && !solid(person.x + dx + Math.sign(dx) * margin, person.y - margin)
              && !solid(person.x + dx + Math.sign(dx) * margin, person.y + margin)) person.x += dx;
       if (dy && !solid(person.x - margin, person.y + dy + Math.sign(dy) * margin)
@@ -142,12 +146,12 @@ Arcade.rooms.push({
       hearts -= 1;
       lostHeart = .7;
       safety = 2.6;
-      scare = .8;
+      scare = .55;
       fx.flash("#7a3cff", .4);
       fx.shake(14, .4);
       api.sound("scare");
       const away = Math.atan2(player.y - ghost.y, player.x - ghost.x);
-      for (let i = 0; i < 8; i++) move(player, Math.cos(away) * .1, Math.sin(away) * .1);
+      for (let i = 0; i < 8; i++) move(player, Math.cos(away) * .1, Math.sin(away) * .1, .3);
       if (hearts <= 0) {
         fade = 1.6;
         faded = false;
@@ -190,7 +194,7 @@ Arcade.rooms.push({
         player.angle += input.x * dt * 2.42;
         const pace = -input.y * dt * 2.72;
         const before = player.x + player.y;
-        move(player, Math.cos(player.angle) * pace, Math.sin(player.angle) * pace);
+        move(player, Math.cos(player.angle) * pace, Math.sin(player.angle) * pace, .3);
         if (pace && Math.abs(player.x + player.y - before) < Math.abs(pace) * .2 && !bump) bump = .25;
         // La mini-carte dévoile les couloirs que Sacha voit devant lui, pas seulement ceux où il marche.
         for (let i = -4; i <= 4; i++) {
@@ -207,7 +211,7 @@ Arcade.rooms.push({
         if (input.pressed("action")) {
           if (!cooldown) {
             lamp = api.easy ? 2.3 : 1.55;
-            cooldown = api.easy ? 3 : 4;
+            cooldown = lampRecharge;
             api.sound("lamp");
           } else {
             api.sound("miss");
@@ -227,12 +231,13 @@ Arcade.rooms.push({
             ghost.dispersed = true;
             ghost.fade = fadeDuration;
             dispelled += 1;
+            hintTime = 0;
             fx.popup(480, 170, dispelled === 1 ? "BRAVO, OMBRE DISSIPÉE !" : "OMBRE DISSIPÉE !", { color: "#fff3a0", size: 34 });
             api.sound("dispel");
             continue;
           }
           const gap = distance(ghost, player);
-          closest = Math.min(closest, gap);
+          if (inSight(ghost)) closest = Math.min(closest, gap);
           ghost.chasing = gap < 3.1;
           if (ghost.chasing) {
             const angle = Math.atan2(player.y - ghost.y, player.x - ghost.x);
@@ -254,6 +259,7 @@ Arcade.rooms.push({
         if (!gotKey && distance(key, player) < .62) {
           gotKey = true;
           stuck = 0;
+          hintTime = 0;
           fx.banner("CLÉ TROUVÉE !", { sub: "Maintenant, la porte violette", life: 2 });
           fx.flash("#ffe27a", .25);
           api.sound("key");
@@ -400,11 +406,11 @@ Arcade.rooms.push({
           return;
         }
         drawDanger(ctx);
-        drawCrosshair(ctx);
+        if (!fx.bannerActive) drawCrosshair(ctx);
         drawLamp(ctx);
         if (scare > 0) {
-          ctx.globalAlpha = scare / .8 * .85;
-          drawGhost(ctx, 480, 270, 430 + (1 - scare / .8) * 120, true, false);
+          ctx.globalAlpha = scare / .55 * .6;
+          drawGhost(ctx, 480, 270, 430 + (1 - scare / .55) * 120, true, false);
           ctx.globalAlpha = 1;
           Arcade.outlined(ctx, "BOUH !", 480, 120, 64, "#e2ccff", "#2a1450");
         }
@@ -482,7 +488,7 @@ Arcade.rooms.push({
       for (const ghost of ghosts) {
         if (ghost.dispersed) continue;
         const gap = distance(ghost, player);
-        if (gap > 3.1) continue;
+        if (gap > 3.1 || !inSight(ghost)) continue;
         near = Math.min(near, gap);
         let rel = Math.atan2(ghost.y - player.y, ghost.x - player.x) - player.angle;
         rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -510,7 +516,7 @@ Arcade.rooms.push({
     }
 
     function drawCrosshair(ctx) {
-      const total = api.easy ? 3 : 4;
+      const total = lampRecharge;
       const ready = !cooldown;
       const locked = ready && aimed;
       const r = locked ? 26 + Math.sin(time * 12) * 3 : 18;
@@ -564,7 +570,7 @@ Arcade.rooms.push({
         ctx.globalAlpha = 1;
       }
       // Boussole vers la clé puis la porte (toujours en découverte, sinon si l'équipe tourne en rond).
-      if (api.easy || stuck > 60) {
+      if (api.easy || stuck > 25) {
         const target = gotKey ? door : key;
         const next = guide(target);
         if (next) {
@@ -577,6 +583,10 @@ Arcade.rooms.push({
           ctx.restore();
           Arcade.outlined(ctx, gotKey ? "Porte" : "Clé", 480, 80, 15, "#fff4dc", "#1b1d36");
         }
+      } else {
+        const goal = gotKey ? "Va à la porte violette" : "Cherche la clé dorée";
+        box(ctx, 360, 14, 240, 38, "#1b1d36dd", 12);
+        Arcade.outlined(ctx, goal, 480, 33, 18, gotKey ? "#d9b8ff" : "#ffd071", "#1b1d36");
       }
       if (hintTime > 0) {
         ctx.font = "900 20px system-ui, sans-serif";

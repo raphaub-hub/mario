@@ -25,7 +25,7 @@ await t.eval(() => { const d = window.mica.game.debug; d.player.x = d.door.x - .
 await t.waitFor(() => window.mica.mode === "complete");
 for (let i = 0; i < 4; i++) { await t.page.keyboard.press("Space"); await t.page.waitForTimeout(100); }
 assert.equal(await mode(), "complete", "l'écran de victoire n'est pas sauté");
-await t.page.waitForTimeout(900);
+await t.page.waitForTimeout(1400);
 await t.page.keyboard.press("Space");
 await t.page.waitForTimeout(200);
 assert.notEqual(await mode(), "complete", "après un instant, Espace valide le bouton");

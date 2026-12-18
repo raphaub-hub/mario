@@ -27,7 +27,7 @@ let oldInput = new Set();
 let room, game, mode = "home", lastTime, lastHud = [], rotationEnd = 0;
 let pauseHeld = false, readyTime = 0, lastCount = 0, confetti = [], overlayShownAt = 0;
 // Un enfant qui martèle Espace ne doit pas sauter le texte qui vient d'apparaître.
-const OVERLAY_GUARD = 800;
+const OVERLAY_GUARD = 1500;
 const READY = 2.2;
 const audio = Arcade.audio;
 const soundLabels = { all: "Son + musique", sfx: "Bruitages seuls", off: "Son coupé" };
@@ -161,8 +161,8 @@ function drawCountdown(ctx) {
   Arcade.outlined(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 110 : 88, count > 0 ? "#fff4dc" : "#ffd45e");
   ctx.restore();
   if (room.goal) {
-    Arcade.box(ctx, 180, Arcade.height - 102, 600, 62, "#141a33dd", 14);
-    Arcade.outlined(ctx, room.goal, Arcade.width / 2, Arcade.height - 71, 28, "#ffe9a8");
+    Arcade.box(ctx, 180, 322, 600, 60, "#141a33ee", 14);
+    Arcade.outlined(ctx, room.goal, Arcade.width / 2, 352, 28, "#ffe9a8");
   }
 }
 
@@ -422,7 +422,12 @@ $("fullscreen").onclick = async () => {
     $("fullscreen").blur();
   }
 };
+function refreshSize() {
+  document.body.classList.toggle("big", Boolean(fixedRoom || document.fullscreenElement));
+}
+refreshSize();
 document.addEventListener("fullscreenchange", () => {
+  refreshSize();
   $("fullscreen").textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
 });
 if (fixedRoom) {
