@@ -20,11 +20,14 @@ const keyMap = new Map([
   ["ArrowDown", "down"], ["KeyS", "down"], ["Space", "action"], ["KeyL", "throw"]
 ]);
 const keyboard = new Set();
+let padWasActive = false;
 // Touches enfoncées depuis la dernière image : un appui très bref n'est jamais perdu.
 const tapped = new Set();
 let oldInput = new Set();
 let room, game, mode = "home", lastTime, lastHud = [], rotationEnd = 0;
-let pauseHeld = false, readyTime = 0, lastCount = 0, confetti = [];
+let pauseHeld = false, readyTime = 0, lastCount = 0, confetti = [], overlayShownAt = 0;
+// Un enfant qui martèle Espace ne doit pas sauter le texte qui vient d'apparaître.
+const OVERLAY_GUARD = 800;
 const READY = 2.2;
 const audio = Arcade.audio;
 const soundLabels = { all: "Son + musique", sfx: "Bruitages seuls", off: "Son coupé" };
@@ -44,10 +47,15 @@ function showOverlay(label, title, copy, primaryText, onPrimary, secondaryText, 
   $("panel-title").textContent = title;
   $("panel-text").textContent = copy;
   $("primary").textContent = primaryText;
-  $("primary").onclick = onPrimary;
+  // Seuls les écrans de fin de partie arrivent pendant qu'on joue (et qu'on martèle Espace).
+  overlayShownAt = mode === "result" || mode === "complete" ? performance.now() : -Infinity;
+  const guarded = action => action && (() => {
+    if (performance.now() - overlayShownAt >= OVERLAY_GUARD) action();
+  });
+  $("primary").onclick = guarded(onPrimary);
   $("secondary").hidden = !secondaryText;
   $("secondary").textContent = secondaryText ?? "";
-  $("secondary").onclick = onSecondary ?? null;
+  $("secondary").onclick = guarded(onSecondary) ?? null;
   $("overlay").hidden = false;
   $("panel-keys").hidden = true;
   if (focus) $("primary").focus({preventScroll: true});
@@ -125,8 +133,13 @@ function start() {
   $("pause").textContent = "Pause";
   document.activeElement?.blur();
   createGame();
-  audio.music(room.music ?? room.id);
+  playMusic();
   refreshTimer();
+}
+
+function playMusic() {
+  if (audio.mode === "all") audio.music(room.music ?? room.id);
+  else audio.stopMusic();
 }
 
 // « Prêt ? 3 2 1 Partez ! » dessiné par-dessus la première image du jeu.
@@ -215,15 +228,19 @@ function home() {
 function togglePause() {
   if (mode === "play" || mode === "ready") {
     keyboard.clear();
-    readyTime = 0;
     mode = "paused";
     audio.stopMusic();
     $("pause").textContent = "Reprendre";
     showOverlay("Partie en pause", "On reprend ?", "L’équipe peut changer de pilote avant de reprendre.", "Reprendre", togglePause,
       "Voir un indice", () => { $("panel-text").textContent = roomHelp.get(room.id); });
   } else if (mode === "paused") {
-    mode = "play";
-    audio.music(room.music ?? room.id);
+    // Une pause pendant le compte à rebours le reprend du début.
+    if (readyTime > 0) {
+      readyTime = READY;
+      lastCount = -1;
+      mode = "ready";
+    } else mode = "play";
+    playMusic();
     $("overlay").hidden = true;
     $("pause").textContent = "Pause";
     document.activeElement?.blur();
@@ -269,10 +286,14 @@ function readInput() {
   if (upDown > 0 || controller?.buttons[13]?.pressed) current.add("down");
   if (controller?.buttons[0]?.pressed) current.add("action");
   if (room?.id === "course" && controller?.buttons[2]?.pressed) current.add("throw");
-  if (controller && (leftRight || upDown || controller.buttons.some(button => button.pressed))) {
+  // On bascule l'affichage sur la manette seulement quand on appuie vraiment dessus (pas si le stick dérive).
+  const padActive = Boolean(controller && (Math.abs(controller.axes[0] ?? 0) > .6 || Math.abs(controller.axes[1] ?? 0) > .6
+    || controller.buttons.some(button => button.pressed)));
+  if (padActive && !padWasActive) {
     setDevice("pad");
     audio.unlock();
   }
+  padWasActive = padActive;
   const pause = Boolean(controller?.buttons[9]?.pressed);
   const previous = oldInput;
   const pressed = key => current.has(key) && !previous.has(key);
@@ -383,8 +404,8 @@ $("sound").onclick = () => {
   const order = ["all", "sfx", "off"];
   audio.unlock();
   audio.setMode(order[(order.indexOf(audio.mode) + 1) % order.length]);
-  if (audio.mode === "all" && (mode === "play" || mode === "ready")) audio.music(room.music ?? room.id);
-  if (audio.mode === "off") audio.stopMusic();
+  if (mode === "play" || mode === "ready") playMusic();
+  else audio.stopMusic();
   refreshSoundButton();
   sound("select");
   $("sound").blur();

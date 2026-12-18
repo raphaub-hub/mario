@@ -572,7 +572,7 @@ Arcade.rooms.push({
           box(ctx, 420, 10, 120, 84, "#1b1d36dd", 14);
           ctx.save();
           ctx.translate(480, 44);
-          ctx.rotate(rel + Math.PI / 2);
+          ctx.rotate(rel);
           polygon(ctx, [[0, -24], [16, 6], [5, 2], [5, 20], [-5, 20], [-5, 2], [-16, 6]], gotKey ? "#d9b8ff" : "#ffd071");
           ctx.restore();
           Arcade.outlined(ctx, gotKey ? "Porte" : "Clé", 480, 80, 15, "#fff4dc", "#1b1d36");

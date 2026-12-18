@@ -433,10 +433,11 @@ Arcade.rooms.push({
         // Le faisceau de la lampe montre la portée exacte du coup.
         const t = player.attack / .22;
         const lx = x + facing * 78, ly = y - 64;
-        const end = x + facing * tune.reach;
+        // Le bout du faisceau s'arrête là où le coup porte encore : le bord de la robe d'Élyre.
+        const end = x + facing * (tune.reach - 12);
         ctx.globalAlpha = Math.min(1, t * 1.6);
-        polygon(ctx, [[lx, ly - 6], [end + facing * 20, ly - 34], [end + facing * 20, ly + 30], [lx, ly + 6]], "#fff3a0aa");
-        polygon(ctx, [[lx, ly - 3], [end, ly - 14], [end, ly + 12], [lx, ly + 3]], "#ffffffcc");
+        polygon(ctx, [[lx, ly - 6], [end, ly - 34], [end, ly + 30], [lx, ly + 6]], "#fff3a0aa");
+        polygon(ctx, [[lx, ly - 3], [end - facing * 8, ly - 14], [end - facing * 8, ly + 12], [lx, ly + 3]], "#ffffffcc");
         ctx.globalAlpha = 1;
       }
     }

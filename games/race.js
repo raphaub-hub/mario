@@ -60,7 +60,7 @@ Arcade.rooms.push({
     const taught = { star: false, banana: false };
     const startPath = Arcade.createStartPath(api, () => {
       atGrid = true;
-      countdown = 2.4;
+      countdown = 1.8;
       fx.banner("3", { life: .6, size: 110, color: "#fff4dc" });
       api.sound("tick");
     });
