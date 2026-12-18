@@ -250,7 +250,7 @@ Arcade.rooms.push({
       const sway = state === "dizzy" ? Math.sin(elapsed * 7) * .12 : state === "rest" ? Math.sin(rival.stride) * .03 : 0;
       circle(ctx, x, floor + 4, 46, 10, "#15233caa");
       const file = rival.guarding && state === "rest" ? "elyre-garde.png" : { rest: "elyre-repos.png", windup: "elyre-annonce.png",
-        strike: "elyre-coup.png", dizzy: "elyre-etourdie.png", ko: "elyre-ko.png" }[state];
+        strike: "elyre-coup.png", dizzy: "elyre-etourdie.png", ko: "elyre-ko.png" }[state] || "elyre-repos.png";
       const tilt = state === "ko" ? 0 : rival.hurt > 0 ? -facing * .16 : sway;
       // Image tournée vers la gauche : on la retourne quand Élyre regarde à droite.
       if (file && Arcade.drawSprite(ctx, file, x, y, 205, { flip: facing > 0, rotate: tilt, alpha: flash ? .5 : 1 })) {
