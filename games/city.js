@@ -33,16 +33,38 @@ Arcade.rooms.push({
       { x: 803, y: 173, w: 119, h: 76 }
     ];
     const residents = [
-      { x: 69, y: 191, name: "Nomi", tip: "La batterie de la tour est à l’atelier !", color: "#bca4e5", talk: 0 },
-      { x: 734, y: 94, name: "Pollen", tip: "Au poste, regarde bien les flèches, puis refais-les !", color: "#e5aa80", talk: 0 }
+      { x: 69, y: 191, name: "Nomi", tip: "La batterie de la tour est à l’atelier !", color: "#bca4e5", talk: 0, speaker: "nomi" },
+      { x: 734, y: 94, name: "Pollen", tip: "Au poste, regarde bien les flèches, puis refais-les !", color: "#e5aa80", talk: 0, speaker: "pollen" }
     ];
+    // Qui parle dans la boîte de dialogue : portrait fourni (assets/portraits) ou dessiné.
+    const speakers = {
+      sacha: { name: "Sacha", file: "01-sacha.png", color: "#ff8a3d" },
+      nomi: { name: "Nomi", file: "10-nomi.png", color: "#bca4e5" },
+      pollen: { name: "Pollen", file: "11-pollen.png", color: "#e5aa80" },
+      mecano: { name: "Mécano", file: "12-mecano.png", color: "#f2c46b" },
+      marchande: { name: "Marchande", file: "13-marchande.png", color: "#fa9cbb" },
+      postier: { name: "Postier", file: "14-postier.png", color: "#86dfd0" }
+    };
+    let dialog = null;   // { speaker, text, shown }
+    // Décor fixe tiré une fois pour toutes (toujours le même d'une partie à l'autre).
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const onGrass = (x, y) => !(y > 180 && y < 306) && !(x > 428 && x < 550)
+      && !blocks.some(b => x > b.x - 12 && x < b.x + b.w + 12 && y > b.y - 12 && y < b.y + b.h + 16);
+    const tufts = [], flowers = [];
+    while (tufts.length < 70) { const x = random() * 960, y = random() * 500; if (onGrass(x, y)) tufts.push([x, y]); }
+    while (flowers.length < 26) {
+      const x = random() * 960, y = random() * 500;
+      if (onGrass(x, y)) flowers.push([x, y, ["#ffffff", "#ff9fbb", "#b9a2ff", "#ffb35c"][flowers.length % 4], random() * 6]);
+    }
+    const fireflies = Array.from({ length: 14 }, () => ({ x: random() * 960, y: random() * 500, phase: random() * 6 }));
     const ladder = { x: 384, y: 193, name: "Toit-terrasse" };
     const planters = [327, 353, 381].map(x => ({ x, y: 134 }));
     const orders = ["left", "up", "right", "up"];
     const tones = { left: 523, up: 659, right: 784, down: 440 };
     const completion = new Set();
     let onRoof = false, car = null, battery = false, packageHeld = false, delivery = 0, lastTick = 0;
-    let message = "", timeLeft = 0, time = 0, still = 0;
+    let timeLeft = 0, time = 0, still = 0;
     let signal = null;   // { phase: "show" | "input" | "fail", t, index }
 
     function near(range, items) {
@@ -52,9 +74,9 @@ Arcade.rooms.push({
       const margin = car ? 13 : 9;
       return blocks.some(b => x + margin > b.x && x - margin < b.x + b.w && y + margin > b.y && y - margin < b.y + b.h);
     }
-    function say(text) {
-      message = text;
-      timeLeft = 4;
+    function say(text, speaker = "sacha") {
+      timeLeft = Math.max(4, text.length / 40 + 2.6);
+      dialog = { speaker, text, shown: 0 };
     }
     function finish(id, text) {
       completion.add(id);
@@ -79,6 +101,7 @@ Arcade.rooms.push({
       const resident = !car && near(34, residents);
       if (resident) return { label: "Parler à " + resident.name, x: resident.x, y: resident.y - 30, run() {
         resident.talk = 4.5;
+        say(resident.tip, resident.speaker);
         api.sound("talk");
       } };
       if (!car && distance(player, ladder) < 18) return { label: "Monter sur le toit", x: ladder.x, y: ladder.y - 26, run() {
@@ -93,22 +116,23 @@ Arcade.rooms.push({
           timeLeft = 0;
           api.sound("pickup");
           fx.popup(player.x, player.y - 40, "Batterie !", { color: "#ffd45e", size: 26 });
+          say("Tiens, la batterie ! Branche-la à la tour radio.", "mecano");
         } };
         if (site.id === "tour" && !completion.has("radio")) return battery
           ? { ...at, label: "Brancher la batterie", run() { battery = false; finish("radio", "La tour radio est rallumée"); } }
-          : { ...at, label: "Regarder", run() { say("Il manque la batterie : elle est à l’atelier."); api.sound("door"); } };
+          : { ...at, label: "Regarder", run() { say("Il manque la batterie : elle est à l’atelier.", "pollen"); api.sound("door"); } };
         if (site.id === "marche" && !completion.has("delivery") && !packageHeld) return { ...at, label: "Prendre le colis", run() {
           packageHeld = true;
           delivery = api.easy ? 45 : 30;
           lastTick = Math.ceil(delivery);
           api.sound("pickup");
           fx.popup(player.x, player.y - 40, "Colis !", { color: "#ff9fbb", size: 26 });
-          say(car ? "Vite ! Livre le colis au quai." : "Vite ! Monte dans un kart et livre le colis au quai.");
+          say(car ? "Vite ! Livre le colis au quai." : "Vite ! Monte dans un kart et livre le colis au quai.", "marchande");
         } };
         if (site.id === "quai" && packageHeld) return car
           ? { ...at, label: "Livrer le colis", run() { packageHeld = false; delivery = 0; finish("delivery", "Colis livré au quai"); } }
           : { ...at, label: "Il faut un kart !", run() { say("Le colis se livre en kart : va chercher un kart garé."); api.sound("door"); } };
-        if (site.id === "quai" && !completion.has("delivery")) return { ...at, label: "Regarder", run() { say("Les colis sont au marché."); } };
+        if (site.id === "quai" && !completion.has("delivery")) return { ...at, label: "Regarder", run() { say("Les colis sont au marché.", "marchande"); } };
         if (site.id === "poste" && !completion.has("signal")) return { ...at, label: "Envoyer le signal", run: startSignal };
       }
       if (car) return { label: "Descendre du kart", x: player.x, y: player.y - 30, run() {
@@ -234,23 +258,80 @@ Arcade.rooms.push({
       ctx.restore();
     }
 
-    function drawSpeech(ctx, npc) {
-      ctx.font = "800 15px system-ui, sans-serif";
-      const words = npc.tip.split(" ");
+    // Habitant-champignon en buste, quand son portrait n'a pas encore été fourni.
+    function villagerBust(color) {
+      return (ctx, size) => {
+        const k = size / 100;
+        ctx.save();
+        ctx.scale(k, k);
+        box(ctx, -30, 18, 60, 50, Arcade.mix(color, "#ffffff", .35), 22);
+        circle(ctx, 0, 8, 30, 28, "#ffe2bd");
+        circle(ctx, -10, 10, 4, 5, "#3d2c49");
+        circle(ctx, 10, 10, 4, 5, "#3d2c49");
+        circle(ctx, -9, 8, 1.4, 1.6, "#ffffff");
+        circle(ctx, 11, 8, 1.4, 1.6, "#ffffff");
+        circle(ctx, -19, 20, 6, 4, "#ff9fae88");
+        circle(ctx, 19, 20, 6, 4, "#ff9fae88");
+        ctx.strokeStyle = "#3d2c49";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 18, 7, .2, Math.PI - .2);
+        ctx.stroke();
+        const cap = ctx.createLinearGradient(0, -48, 0, -2);
+        cap.addColorStop(0, Arcade.mix(color, "#ffffff", .4));
+        cap.addColorStop(1, Arcade.mix(color, "#000000", .15));
+        ctx.fillStyle = cap;
+        ctx.beginPath();
+        ctx.moveTo(-46, -2);
+        ctx.bezierCurveTo(-44, -40, -22, -50, 0, -50);
+        ctx.bezierCurveTo(22, -50, 44, -40, 46, -2);
+        ctx.quadraticCurveTo(0, 8, -46, -2);
+        ctx.fill();
+        circle(ctx, -20, -26, 7, 6, "#ffffffaa");
+        circle(ctx, 14, -34, 5, 4, "#ffffffaa");
+        circle(ctx, 28, -14, 4, 4, "#ffffffaa");
+        ctx.restore();
+      };
+    }
+
+    // Boîte de dialogue façon jeu d'aventure : portrait, nom, texte qui s'écrit lettre par lettre.
+    function drawDialog(ctx) {
+      const who = speakers[dialog.speaker] ?? speakers.sacha;
+      const top = player.y > 330 ? 70 : 386;
+      const alpha = Math.min(1, timeLeft * 3);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const back = ctx.createLinearGradient(0, top, 0, top + 104);
+      back.addColorStop(0, "#2b3a9ef2");
+      back.addColorStop(1, "#141a5af2");
+      box(ctx, 200, top, 560, 104, "#0b0a18", 16);
+      box(ctx, 204, top + 4, 552, 96, "#f3f0ff", 13);
+      box(ctx, 208, top + 8, 544, 88, back, 11);
+      Arcade.portrait(ctx, who.file, 258, top + 52, 78, {
+        color: who.color, shape: "square",
+        fallback: dialog.speaker === "sacha" ? Arcade.sachaBust("idle") : villagerBust(who.color)
+      });
+      outlined(ctx, who.name, 310, top + 24, 19, "#ffd23f", "#0b0a18", "left");
+      const visible = dialog.text.slice(0, Math.floor(dialog.shown));
+      ctx.font = "800 19px system-ui, sans-serif";
       const lines = [""];
-      for (const word of words) {
+      for (const word of visible.split(" ")) {
         const test = (lines[lines.length - 1] + " " + word).trim();
-        if (ctx.measureText(test).width > 210 && lines[lines.length - 1]) lines.push(word);
+        if (ctx.measureText(test).width > 420 && lines[lines.length - 1]) lines.push(word);
         else lines[lines.length - 1] = test;
       }
-      const w = Math.max(...lines.map(line => ctx.measureText(line).width)) + 26;
-      const h = lines.length * 20 + 16;
-      const x = clamp(npc.x, w / 2 + 6, 954 - w / 2), y = npc.y - 30 - h;
-      ctx.globalAlpha = Math.min(1, npc.talk * 2);
-      box(ctx, x - w / 2, y, w, h, "#fff8e8", 12);
-      polygon(ctx, [[npc.x - 8, y + h - 1], [npc.x + 8, y + h - 1], [npc.x, y + h + 10]], "#fff8e8");
-      lines.forEach((line, i) => Arcade.label(ctx, line, x, y + 18 + i * 20, 15, "#2a2440"));
-      ctx.globalAlpha = 1;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      lines.slice(0, 3).forEach((line, i) => {
+        ctx.fillStyle = "#0b0a18";
+        ctx.fillText(line, 311, top + 50 + i * 22);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(line, 310, top + 48 + i * 22);
+      });
+      if (dialog.shown >= dialog.text.length && Math.floor(time * 3) % 2 === 0) {
+        polygon(ctx, [[728, top + 80], [742, top + 80], [735, top + 89]], "#ffd23f");
+      }
+      ctx.restore();
     }
 
     function drawSignal(ctx) {
@@ -290,7 +371,11 @@ Arcade.rooms.push({
         if (done) outlined(ctx, "✓", x + 13, 20, 18, "#ffffff", "#163a2a");
       });
       if (signal) return;
-      const text = timeLeft > 0 ? message : objective();
+      if (dialog && timeLeft > 0) {
+        drawDialog(ctx);
+        return;
+      }
+      const text = objective();
       ctx.font = "900 20px system-ui, sans-serif";
       const w = ctx.measureText(text).width + 40;
       const y = player.y > 380 ? 84 : 458;
@@ -298,7 +383,9 @@ Arcade.rooms.push({
       outlined(ctx, text, 480, y, 20, timeLeft > 0 ? "#ffe9a8" : "#fff4dc", "#1b1d36");
     }
 
-    function drawCity(ctx) {
+    // Le décor fixe (herbe, routes, maisons) est dessiné une fois dans une image en mémoire.
+    let groundCache = null;
+    function drawGround(ctx) {
       const lawn = ctx.createLinearGradient(0, 0, 960, 500);
       lawn.addColorStop(0, "#a9e967");
       lawn.addColorStop(.52, "#7dcc60");
@@ -308,11 +395,38 @@ Arcade.rooms.push({
       for (const [x, y, w, h] of [[15,88,102,60],[420,51,121,63],[939,97,135,90],[42,421,120,87],[416,464,139,72],[908,374,130,86]]) {
         circle(ctx, x, y, w, h, "#d4f87a4d");
       }
+      // Touffes d'herbe (un seul tracé pour toutes : léger pour le Raspberry Pi).
+      ctx.strokeStyle = "#4f9a4a";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const [x, y] of tufts) {
+        ctx.moveTo(x - 4, y); ctx.lineTo(x - 6, y - 7);
+        ctx.moveTo(x, y); ctx.lineTo(x, y - 9);
+        ctx.moveTo(x + 4, y); ctx.lineTo(x + 6, y - 7);
+      }
+      ctx.stroke();
       ctx.fillStyle = "#f5d795";
       ctx.fillRect(0, 187, 960, 112);
       ctx.fillRect(436, 0, 106, 500);
-      ctx.fillStyle = "#596982";
+      // Trottoirs pavés
+      ctx.strokeStyle = "#e3c37f";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let x = 0; x < 960; x += 16) { ctx.moveTo(x, 187); ctx.lineTo(x, 195); ctx.moveTo(x + 8, 291); ctx.lineTo(x + 8, 299); }
+      for (let y = 0; y < 500; y += 16) { ctx.moveTo(436, y); ctx.lineTo(444, y); ctx.moveTo(534, y + 8); ctx.lineTo(542, y + 8); }
+      ctx.stroke();
+      const asphalt = ctx.createLinearGradient(0, 195, 0, 291);
+      asphalt.addColorStop(0, "#4d5c76");
+      asphalt.addColorStop(.5, "#5f6f8a");
+      asphalt.addColorStop(1, "#4d5c76");
+      ctx.fillStyle = asphalt;
       ctx.fillRect(0, 195, 960, 96);
+      const asphaltV = ctx.createLinearGradient(444, 0, 534, 0);
+      asphaltV.addColorStop(0, "#4d5c76");
+      asphaltV.addColorStop(.5, "#5f6f8a");
+      asphaltV.addColorStop(1, "#4d5c76");
+      ctx.fillStyle = asphaltV;
       ctx.fillRect(444, 0, 90, 500);
       ctx.fillStyle = "#f7e6bc";
       for (let x = 9; x < 960; x += 57) if (x < 421 || x > 537) ctx.fillRect(x, 242, 25, 3);
@@ -332,12 +446,48 @@ Arcade.rooms.push({
             box(ctx, xx, b.y + 8 + row * 12, Math.min(20, b.x + b.w - xx - 7), 8, (row + xx) % 3 ? "#d48b5e" : "#df9c69", 2);
           }
         }
-        box(ctx, b.x + 10, b.y + 10, b.w - 20, b.h - 34, "#3d825a", 9);
-        box(ctx, b.x + 14, b.y + 13, b.w - 28, b.h - 41, "#71af64", 7);
-        box(ctx, b.x + 15, b.y + 17, b.w - 30, 5, "#a7d978", 2);
+        // Toit à deux pans, en tuiles arrondies, une couleur par maison.
+        const roofColor = ["#d8644c", "#5c8fd6", "#4fa36a", "#9a6ed0", "#e0954a"][blocks.indexOf(b) % 5];
+        const rx = b.x + 10, ry = b.y + 10, rw = b.w - 20, rh = b.h - 34;
+        box(ctx, rx - 2, ry - 2, rw + 4, rh + 4, Arcade.mix(roofColor, "#000000", .55), 10);
+        box(ctx, rx, ry, rw, rh / 2, Arcade.mix(roofColor, "#ffffff", .18), 8);
+        box(ctx, rx, ry + rh / 2, rw, rh / 2, Arcade.mix(roofColor, "#000000", .12), 8);
+        ctx.strokeStyle = Arcade.mix(roofColor, "#000000", .35);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let ty = ry + 7; ty < ry + rh - 3; ty += 8) {
+          for (let tx = rx + 4 + ((ty - ry) % 16 ? 6 : 0); tx < rx + rw - 6; tx += 12) {
+            ctx.moveTo(tx, ty); ctx.arc(tx + 6, ty, 6, Math.PI, 0, true);
+          }
+        }
+        ctx.stroke();
+        box(ctx, rx + 2, ry + rh / 2 - 3, rw - 4, 6, Arcade.mix(roofColor, "#ffffff", .45), 3);
+        box(ctx, rx + 4, ry + 3, rw - 8, 3, "#ffffff44", 2);
         for (let xx = b.x + 15; xx < b.x + b.w - 15; xx += 23) {
           box(ctx, xx, b.y + b.h - 18, 12, 8, xx % 3 ? "#ffdfa0" : "#b7d6e0", 2);
         }
+      }
+    }
+
+    function drawCity(ctx) {
+      if (!groundCache && typeof document !== "undefined") {
+        groundCache = document.createElement("canvas");
+        groundCache.width = 960;
+        groundCache.height = 500;
+        drawGround(groundCache.getContext("2d"));
+      }
+      if (groundCache) ctx.drawImage(groundCache, 0, 0);
+      else drawGround(ctx);
+      // Fleurs qui se balancent
+      for (const [x, y, color, phase] of flowers) {
+        const sway = Math.sin(time * 2 + phase) * 2;
+        ctx.strokeStyle = "#3f8a45";
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sway, y - 9); ctx.stroke();
+        for (let i = 0; i < 5; i++) {
+          const a = i / 5 * Math.PI * 2;
+          circle(ctx, x + sway + Math.cos(a) * 3.4, y - 10 + Math.sin(a) * 3.4, 2.6, 2.6, color);
+        }
+        circle(ctx, x + sway, y - 10, 2, 2, "#ffe27a");
       }
       for (const [x, y, shade] of [[37,139,"#d279a4"],[56,149,"#9472ad"],[371,67,"#e68c75"],[389,58,"#ecae75"],[80,358,"#d782ad"],[198,342,"#886eb9"],[733,438,"#e89b70"],[717,462,"#bd7baa"],[905,382,"#bb72a0"],[888,405,"#e99b79"]]) {
         circle(ctx, x + 2, y + 3, 12, 6, "#39694e");
@@ -375,6 +525,11 @@ Arcade.rooms.push({
         if (fx.step(dt)) return;
         time += dt;
         timeLeft = Math.max(0, timeLeft - dt);
+        if (dialog && timeLeft > 0 && dialog.shown < dialog.text.length) {
+          const before = Math.floor(dialog.shown);
+          dialog.shown = Math.min(dialog.text.length, dialog.shown + dt * 45);
+          if (Math.floor(dialog.shown) !== before && before % 3 === 0) api.sound("type");
+        }
         for (const npc of residents) npc.talk = Math.max(0, npc.talk - dt);
         if (win) {
           win -= dt;
@@ -429,7 +584,6 @@ Arcade.rooms.push({
         fx.begin(ctx);
         drawCity(ctx);
         cars.forEach(item => vehicle(ctx, item, item === car));
-        for (const npc of residents) if (npc.talk > 0) drawSpeech(ctx, npc);
         // Repère sous le héros pour le retrouver d'un coup d'œil.
         const ring = 20 + Math.sin(time * 5) * 3;
         ctx.strokeStyle = "#ffe27a";
@@ -462,14 +616,32 @@ Arcade.rooms.push({
             polygon(ctx, [[target.x - 15, ty - 17], [target.x + 15, ty - 17], [target.x, ty + 1]], "#ffd45e");
           }
         }
+        // Lumière de fin d'après-midi : chaude en haut, un peu violette en bas.
+        const dusk = ctx.createLinearGradient(0, 0, 0, 500);
+        dusk.addColorStop(0, "#ffb25a1c");
+        dusk.addColorStop(1, "#6a3cc026");
+        ctx.fillStyle = dusk;
+        ctx.fillRect(0, 0, 960, 500);
+        // Les lucioles du bourg
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const fly of fireflies) {
+          const x = (fly.x + Math.sin(time * .5 + fly.phase) * 40 + 960) % 960;
+          const y = fly.y + Math.cos(time * .7 + fly.phase * 2) * 22;
+          const glow = .35 + .35 * Math.sin(time * 3 + fly.phase * 5);
+          if (glow < .1) continue;
+          ctx.globalAlpha = glow;
+          circle(ctx, x, y, 13, 13, "#fff59a40");
+          circle(ctx, x, y, 3.5, 3.5, "#fffbd0");
+        }
+        ctx.restore();
         fx.draw(ctx);
         if (!signal && !win) {
           const option = available();
-          const talking = residents.some(npc => npc.talk > 0 && distance(npc, player) < 60);
           // La bulle est toujours au-dessus de Sacha : « ce que fait Espace, là où je suis ».
           // En kart, « Descendre » n'apparaît qu'à l'arrêt, pour ne pas cacher le chrono du colis.
           const driving = car && option?.label === "Descendre du kart" && still < 1;
-          if (option && !talking && !driving) {
+          if (option && !driving) {
             const above = packageHeld ? 92 : battery ? 74 : 50;
             // Près du haut de l'écran, la bulle passe sous Sacha pour ne pas cacher le lieu.
             const below = player.y - above < 120;
