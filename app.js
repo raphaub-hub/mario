@@ -182,7 +182,7 @@ function drawCountdown(ctx) {
   ctx.save();
   ctx.translate(Arcade.width / 2, Arcade.height / 2);
   ctx.scale(scale, scale);
-  Arcade.shiny(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 120 : 92, count > 0 ? ["#ff5d5d", "#ffb23f", "#7fe36a"][3 - count] : "#ffd23f", { shine: elapsed * 2 });
+  Arcade.shiny(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 120 : 92, count > 0 ? ["#e8202a", "#ff7a00", "#ffc400"][3 - count] : "#ffd23f", { shine: elapsed * 2 });
   ctx.restore();
   drawWipe(ctx, elapsed);
   if (room.goal) {

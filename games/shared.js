@@ -524,25 +524,25 @@ Arcade.shiny = function shiny(ctx, value, x, y, size, color = "#ffd23f", options
   ctx.strokeStyle = outline;
   ctx.lineWidth = size * .3;
   ctx.strokeText(value, x, y);
-  ctx.strokeStyle = Arcade.mix(color, "#ffffff", .55);
-  ctx.lineWidth = size * .1;
+  ctx.strokeStyle = Arcade.mix(color, "#ffffff", .45);
+  ctx.lineWidth = size * .055;
   ctx.strokeText(value, x, y);
   // Remplissage chromé
   const top = y - size * .5, bottom = y + size * .45;
   const fill = ctx.createLinearGradient(0, top, 0, bottom);
-  fill.addColorStop(0, Arcade.mix(color, "#ffffff", .85));
-  fill.addColorStop(.42, Arcade.mix(color, "#ffffff", .25));
-  fill.addColorStop(.5, Arcade.mix(color, "#000000", .35));
-  fill.addColorStop(.56, color);
-  fill.addColorStop(1, Arcade.mix(color, "#ffffff", .45));
+  fill.addColorStop(0, Arcade.mix(color, "#ffffff", .6));
+  fill.addColorStop(.44, Arcade.mix(color, "#ffffff", .08));
+  fill.addColorStop(.5, Arcade.mix(color, "#000000", .38));
+  fill.addColorStop(.58, color);
+  fill.addColorStop(1, Arcade.mix(color, "#ffffff", .25));
   ctx.fillStyle = fill;
   ctx.fillText(value, x, y);
   // Reflet qui balaie le titre
   const sweep = ((shine * .6) % 1.6) - .3;
   const sx = left + sweep * width;
-  const band = ctx.createLinearGradient(sx - size * .8, top, sx + size * .8, bottom);
+  const band = ctx.createLinearGradient(sx - size * .3, top, sx + size * .3, bottom);
   band.addColorStop(0, "#ffffff00");
-  band.addColorStop(.5, "#ffffffb0");
+  band.addColorStop(.5, "#ffffff99");
   band.addColorStop(1, "#ffffff00");
   ctx.globalCompositeOperation = "source-atop";
   ctx.fillStyle = band;

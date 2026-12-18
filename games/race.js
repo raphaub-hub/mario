@@ -56,12 +56,12 @@ Arcade.rooms.push({
     const shells = [];
     let shellCooldown = 0, shellHitTime = 0;
     let atGrid = false, countdown = 0, finished = 0, finalRank = 0;
-    let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0;
+    let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0, smoke = 0, sinceStart = 0;
     const taught = { star: false, banana: false };
     const startPath = Arcade.createStartPath(api, () => {
       atGrid = true;
       countdown = 1.8;
-      fx.banner("3", { life: .6, size: 110, color: "#fff4dc" });
+      fx.banner("3", { life: .6, size: 110, color: "#e8202a" });
       api.sound("tick");
     });
 
@@ -297,11 +297,37 @@ Arcade.rooms.push({
       ctx.globalAlpha = 1;
     }
 
+    // Feu de départ suspendu : rouge, rouge, rouge… puis tout vert.
+    function drawStartLights(ctx) {
+      const lit = countdown > 0 ? 4 - Math.max(1, Math.ceil(countdown / .6)) : 4;
+      const go = countdown <= 0;
+      ctx.save();
+      if (go) ctx.globalAlpha = Math.max(0, 1 - (sinceStart - .5) / .5);
+      box(ctx, 360, 76, 8, 14, "#2a2440", 2);
+      box(ctx, 592, 76, 8, 14, "#2a2440", 2);
+      box(ctx, 352, 84, 256, 56, "#0b0a18", 16);
+      box(ctx, 356, 88, 248, 48, "#2a2440", 13);
+      for (let i = 0; i < 3; i++) {
+        const x = 410 + i * 70, on = go || i < lit;
+        const color = go ? "#4dff7a" : "#ff3b3b";
+        circle(ctx, x, 112, 20, 20, "#0b0a18");
+        if (on) {
+          circle(ctx, x, 112, 30, 30, color + "40");
+          const lamp = ctx.createRadialGradient(x - 5, 106, 2, x, 112, 18);
+          lamp.addColorStop(0, "#ffffff");
+          lamp.addColorStop(.35, color);
+          lamp.addColorStop(1, Arcade.mix(color, "#000000", .5));
+          circle(ctx, x, 112, 17, 17, lamp);
+        } else circle(ctx, x, 112, 17, 17, "#3b2030");
+      }
+      ctx.restore();
+    }
+
     function drawRaceHud(ctx) {
       const rank = finished ? finalRank : currentRank();
       box(ctx, 14, 12, 150, 64, "#1b1d36e0", 14);
-      Arcade.outlined(ctx, ordinal(rank), 70, 46, 44, rank <= 3 ? "#ffd45e" : "#fff4dc", "#1b1d36");
-      Arcade.outlined(ctx, "/ 8", 128, 52, 20, "#bdc9dc", "#1b1d36");
+      Arcade.outlined(ctx, ordinal(rank), 70, 44, 46, rank === 1 ? "#ffd23f" : rank <= 3 ? "#ffa64a" : "#fff4dc", "#0b0a18");
+      Arcade.outlined(ctx, "/ 8", 132, 54, 20, "#bdc9dc", "#1b1d36");
       // Barre de progression : tous les pilotes et l'arrivée.
       const left = 200, width = 520;
       box(ctx, left - 16, 12, width + 64, 64, "#1b1d36e0", 14);
@@ -343,7 +369,7 @@ Arcade.rooms.push({
           const after = Math.max(0, Math.ceil(countdown / .6));
           if (after !== before) {
             if (after > 0) {
-              fx.banner(String(after), { life: .6, size: 110, color: "#fff4dc" });
+              fx.banner(String(after), { life: .6, size: 110, color: ["#e8202a", "#ff7a00", "#ffc400"][3 - after] });
               api.sound("tick");
             } else {
               fx.banner("PARTEZ !", { life: .8, size: 90 });
@@ -373,6 +399,16 @@ Arcade.rooms.push({
         speed += (target - speed) * Math.min(1, dt * 4);
         const previousLane = lane, previousDistance = distance;
         if (!finished) lane = clamp(lane + input.x * dt * 1.58, -.93, .93);
+        sinceStart += dt;
+        // Fumée des pneus dans les virages, étincelles en turbo ou avec l'étoile.
+        smoke -= dt;
+        if (smoke <= 0 && speed > 60 && (input.x || turboTime || starTime)) {
+          smoke = .05;
+          const kart = project(lane, distance + 17);
+          const side = input.x ? -input.x : (Math.random() < .5 ? -1 : 1);
+          if (input.x) fx.burst(kart.x + side * 26, kart.y + 10, { count: 1, colors: ["#eef0f6aa"], speed: 50, size: 7, gravity: -60, shape: "puff", life: .5, angle: Math.PI / 2 });
+          if (turboTime || starTime) fx.burst(kart.x + side * 20, kart.y + 14, { count: 2, colors: ["#fff07c", "#ffb347"], speed: 160, size: 3, gravity: 200, angle: Math.PI / 2, spread: 1.4, shape: "dot", life: .35 });
+        }
         distance += speed * dt;
         updateRivals(dt, previousDistance, previousLane);
         if (!finished) updateShells(dt, input);
@@ -506,6 +542,7 @@ Arcade.rooms.push({
         fx.draw(ctx);
         fx.end(ctx);
         if (!preview) drawRaceHud(ctx);
+        if (!preview && (countdown > 0 || sinceStart < 1)) drawStartLights(ctx);
         fx.drawScreen(ctx);
       }
     };
