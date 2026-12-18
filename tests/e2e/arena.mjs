@@ -1,10 +1,9 @@
 import { open } from "./lib.mjs";
 const t = await open({ out: "out/arena" });
 await t.room(4);
-await t.page.click("#primary");
+await t.play();
 await t.page.waitForTimeout(700);
-await t.shot("0-countdown");
-await t.waitFor(() => window.mica.mode === "play");
+await t.shot("0-intro");
 await t.page.keyboard.down("ArrowRight");
 await t.waitFor(() => window.mica.game.debug.rival.state === "windup");
 await t.page.keyboard.up("ArrowRight");

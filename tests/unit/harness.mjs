@@ -29,7 +29,7 @@ export function loadArcade() {
   const sandbox = { console, Math, Float32Array, Set, Map, Array, Object, Number, String, Boolean, JSON, Date };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  for (const file of ["games/shared.js", "games/prologue.js", "games/race.js", "games/castle.js", "games/city.js", "games/arena.js"]) {
+  for (const file of ["games/shared.js", "games/prologue.js", "games/race.js", "games/castle.js", "games/city.js", "games/arena.js", "games/titles.js"]) {
     vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), sandbox, { filename: file });
   }
   return vm.runInContext("Arcade", sandbox);
@@ -42,6 +42,7 @@ export function makeRoom(id, options = {}) {
   const events = { sounds: [], won: false, lost: null };
   const api = {
     easy: Boolean(options.easy),
+    level: options.level ?? 1,
     sound: name => events.sounds.push(name),
     win: () => { events.won = true; },
     lose: message => { events.lost = message; }

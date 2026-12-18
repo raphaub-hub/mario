@@ -19,8 +19,11 @@ export async function open(options = {}) {
       await page.goto(indexUrl + "?test&salle=" + n + query);
       await page.waitForTimeout(200);
     },
+    // Depuis l'écran titre du jeu : Espace (après la courte protection anti-martèlement).
     async play() {
-      await page.click("#primary");
+      await page.waitForFunction(() => window.mica.mode === "title", null, { timeout: 5000 });
+      await page.waitForTimeout(1300);
+      await page.keyboard.press("Space");
       await page.waitForFunction(() => window.mica.mode === "play", null, { timeout: 20000 });
     },
     async shot(name) {

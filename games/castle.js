@@ -4,6 +4,7 @@ Arcade.rooms.push({
   id: "chateau", title: "Château des ombres", color: "#cdb4ff", genre: "Labyrinthe à la lampe",
   briefing: "Explore les souterrains du château. Trouve la clé dorée, puis la porte violette. Des ombres rôdent : vise-les et allume ta lampe pour les faire disparaître !",
   goal: "Trouve la clé dorée !",
+  pitch: "Trouve la clé dorée et chasse les ombres avec ta lampe !",
   keys: [["↑ ↓", "Avancer / reculer"], ["← →", "Tourner"], ["Espace", "Allumer la lampe"]],
   music: "chateau",
   controls: "↑ ↓ Avancer et reculer · ← → Tourner · Espace Éclairer les ombres",

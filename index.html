@@ -15,6 +15,7 @@
   <script defer src="games/castle.js"></script>
   <script defer src="games/city.js"></script>
   <script defer src="games/arena.js"></script>
+  <script defer src="games/titles.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -24,7 +25,6 @@
       <div class="top-actions">
         <button type="button" class="quiet" id="sound" aria-pressed="true">Son + musique</button>
         <button type="button" class="quiet" id="fullscreen">Plein écran</button>
-        <span class="rotation" id="rotation"></span>
       </div>
     </header>
     <section id="home">
@@ -45,10 +45,10 @@
           <p class="eyebrow" id="room-number"></p>
           <h1 id="room-title" tabindex="-1"></h1>
         </div>
-        <button class="quiet" type="button" id="back">Retour aux salles</button>
       </div>
       <div class="screen" id="screen">
         <canvas id="game" width="960" height="500" aria-label="Écran du jeu"></canvas>
+        <button type="button" id="games" class="games" hidden title="Retour au choix des jeux">← Jeux</button>
         <div class="hud" id="hud" hidden></div>
         <div class="overlay" id="overlay">
           <div class="panel">
@@ -72,9 +72,8 @@
         <label><input id="assistance" type="checkbox"> Activer le mode découverte</label>
         <p id="discovery-description">Plus de temps, des adversaires plus cléments et des indices visibles dès le début. Le changement s’applique à la prochaine partie.</p>
         <div class="admin-actions">
-          <button type="button" class="quiet" id="restart">Recommencer</button>
-          <button type="button" class="quiet" id="skip">Valider la salle</button>
-          <button type="button" class="quiet" id="reset-timer">Relancer le chrono</button>
+          <button type="button" class="quiet" id="restart">Retour à l’écran titre</button>
+          <button type="button" class="quiet" id="skip">Valider le niveau</button>
           <button type="submit" class="primary" id="admin-close">Fermer</button>
         </div>
       </form>

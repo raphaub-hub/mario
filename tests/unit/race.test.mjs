@@ -53,3 +53,12 @@ test("le turbo se déclenche avec Espace", () => {
   assert.ok(d.game.debug.state.turboTime > 0);
   assert.ok(d.events.sounds.includes("turbo"));
 });
+
+test("niveau 2 de la course : directement sur la grille, course plus longue", () => {
+  const one = makeRoom("course");
+  const two = makeRoom("course", { level: 2 });
+  assert.ok(!one.game.debug.atGrid, "niveau 1 : on commence à pied");
+  assert.ok(two.game.debug.atGrid, "niveau 2 : directement en kart");
+  assert.ok(two.game.debug.finish > one.game.debug.finish);
+  two.run(1);
+});

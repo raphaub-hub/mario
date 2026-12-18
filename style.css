@@ -75,8 +75,10 @@ dialog::backdrop { background: #070b15cc; }
   .panel button { margin-top: 5px; padding-block: 4px; }
 }
 .top-actions { align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.rotation { font-size: .82rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.rotation:empty { display: none; }
+/* Retour au choix des jeux : petit, dans un coin, presque transparent (pour les adultes). */
+.games { position: absolute; top: 8px; left: 8px; z-index: 3; padding: 4px 9px; font: 600 .72rem system-ui, sans-serif; color: #fff4dcaa; background: #0b0a1c66; border: 1px solid #ffffff22; border-radius: 8px; cursor: pointer; opacity: .55; }
+.games:hover, .games:focus-visible { opacity: 1; color: #fff4dc; }
+.games[hidden] { display: none; }
 @media (min-width: 721px) {
   #station { width: min(100%, max(58vw, calc((100svh - 208px) * 1.92))); }
 }

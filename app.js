@@ -24,8 +24,14 @@ let padWasActive = false;
 // Touches enfoncées depuis la dernière image : un appui très bref n'est jamais perdu.
 const tapped = new Set();
 let oldInput = new Set();
-let room, game, mode = "home", lastTime, lastHud = [], rotationEnd = 0;
+let room, game, mode = "home", lastTime, lastHud = [];
 let pauseHeld = false, readyTime = 0, lastCount = 0, confetti = [], overlayShownAt = 0;
+// Chaque jeu tourne en boucle : écran titre → niveaux → fin → écran titre.
+let level = 1, titleTime = 0, levelTime = 0, resultLeft = 0;
+const LEVEL_PAUSE = 3;      // écran « Niveau 2 » entre deux niveaux
+const CONTINUE_TIME = 10;   // « Continuer ? » après une défaite, puis retour au titre
+const WIN_TIME = 14;        // texte de victoire, puis retour au titre
+const TITLE_GUARD = 1.2;    // un enfant qui martèle Espace ne relance pas tout de suite
 // Un enfant qui martèle Espace ne doit pas sauter le texte qui vient d'apparaître.
 const OVERLAY_GUARD = 1500;
 const READY = 2.2;
@@ -50,8 +56,8 @@ function showOverlay(label, title, copy, primaryText, onPrimary, secondaryText, 
   // Seuls les écrans de fin de partie arrivent pendant qu'on joue (et qu'on martèle Espace).
   overlayShownAt = mode === "result" || mode === "complete" ? performance.now() : -Infinity;
   const guarded = action => action && (() => {
-    // En mode kiosque, l'écran de réussite garde le texte d'histoire plus longtemps.
-    const guard = fixedRoom && mode === "complete" ? 5000 : OVERLAY_GUARD;
+    // L'écran de victoire garde le texte d'histoire le temps de le lire.
+    const guard = mode === "complete" ? 4000 : OVERLAY_GUARD;
     if (performance.now() - overlayShownAt >= guard) action();
   });
   $("primary").onclick = guarded(onPrimary);
@@ -63,17 +69,23 @@ function showOverlay(label, title, copy, primaryText, onPrimary, secondaryText, 
   if (focus) $("primary").focus({preventScroll: true});
 }
 
+const levelCount = () => room?.levels?.length ?? 1;
+const levelInfo = () => room?.levels?.[level - 1] ?? {};
+
 function createGame() {
   game = room.create({
     easy: $("assistance").checked,
+    level,
     sound,
-    win: completed,
+    win: levelDone,
     lose(message) {
+      if (mode !== "play") return;
       mode = "result";
+      resultLeft = CONTINUE_TIME;
       audio.stopMusic();
       sound("lose");
       $("pause").disabled = true;
-      showOverlay("Fin de partie", "On réessaie ?", message, "Réessayer", start,
+      showOverlay("Perdu !", "Continuer ?", message, continueLabel(), start,
         "Voir un indice", () => { $("panel-text").textContent = roomHelp.get(room.id); });
     }
   });
@@ -82,62 +94,95 @@ function createGame() {
   game.draw(gameContext);
 }
 
-function briefing(next, focus = true) {
+function continueLabel() {
+  return "Continuer · niveau " + level + " (" + Math.max(0, Math.ceil(resultLeft)) + ")";
+}
+
+function refreshHeading() {
+  const levels = levelCount();
+  $("room-number").textContent = "Salle " + (Arcade.rooms.indexOf(room) + 1) + " · " + room.genre
+    + (levels > 1 && mode !== "title" ? " · Niveau " + level + " / " + levels : "");
+  $("room-title").textContent = room.title;
+}
+
+// L'écran d'accueil du jeu : il reste affiché jusqu'à ce qu'un joueur appuie sur Espace.
+function titleScreen(next) {
   room = next;
-  mode = "brief";
-  rotationEnd = 0;
+  mode = "title";
+  level = 1;
+  titleTime = 0;
+  confetti = [];
+  game = null;
+  keyboard.clear();
+  audio.stopMusic();
   $("home").hidden = true;
   $("station").hidden = false;
-  $("room-number").textContent = "Salle " + (Arcade.rooms.indexOf(room) + 1) + " / 4 · " + room.genre;
-  $("room-title").textContent = room.title;
   $("controls").textContent = room.controls;
-  $("back").hidden = Boolean(fixedRoom);
   $("pause").disabled = true;
   $("hud").hidden = true;
-  createGame();
-  showOverlay("Objectif", room.title, room.briefing, "Jouer", start, "Indice",
-    () => { $("panel-text").textContent = roomHelp.get(room.id); }, focus);
-  showKeys(room.keys);
-  refreshTimer();
+  $("overlay").hidden = true;
+  $("games").hidden = false;
+  refreshHeading();
+  document.activeElement?.blur();
 }
 
-// Les commandes du briefing, dessinées comme de vraies touches.
-function showKeys(list = []) {
-  const holder = $("panel-keys");
-  holder.replaceChildren(...list.map(([keys, words]) => {
-    const row = document.createElement("span");
-    row.className = "key-row";
-    for (const key of keys.split(" ")) {
-      const cap = document.createElement("kbd");
-      cap.textContent = Arcade.device === "pad" ? ({ Espace: "A", L: "X" })[key] ?? key : key;
-      if (key.length > 1) cap.className = "wide";
-      row.append(cap);
-    }
-    const text = document.createElement("span");
-    text.textContent = words;
-    row.append(text);
-    return row;
-  }));
-  holder.hidden = !list.length;
-}
-
+// Lance (ou relance, après « Continuer ») le niveau en cours.
 function start() {
   keyboard.clear();
   audio.unlock();
-  // Une salle qui a sa propre ouverture (écran « VS » du duel) saute le 3-2-1.
-  mode = room.ownIntro ? "play" : "ready";
-  readyTime = room.ownIntro ? 0 : READY;
+  // Une salle ou un niveau qui a sa propre ouverture (écran « VS », feux de départ) saute le 3-2-1.
+  const ownIntro = levelInfo().ownIntro ?? room.ownIntro;
+  mode = ownIntro ? "play" : "ready";
+  readyTime = ownIntro ? 0 : READY;
   lastCount = -1;
   confetti = [];
-  if (!rotationEnd) rotationEnd = Date.now() + 12 * 60 * 1000;
   $("overlay").hidden = true;
+  $("games").hidden = true;
   $("hud").hidden = false;
   $("pause").disabled = false;
   $("pause").textContent = "Pause";
   document.activeElement?.blur();
+  refreshHeading();
   createGame();
   playMusic();
-  refreshTimer();
+}
+
+// Niveau réussi : écran « Niveau suivant », ou victoire finale au dernier niveau.
+function levelDone() {
+  if (mode !== "play") return;
+  if (level >= levelCount()) {
+    completed();
+    return;
+  }
+  mode = "levelup";
+  levelTime = 0;
+  $("overlay").hidden = true;
+  $("pause").disabled = true;
+  audio.stopMusic();
+  sound("win");
+  launchConfetti();
+}
+
+function drawLevelUp(ctx, dt) {
+  levelTime += dt;
+  drawConfetti(ctx, dt);
+  const t = levelTime;
+  ctx.fillStyle = "#0d1326" + (t < .3 ? "55" : "aa");
+  ctx.fillRect(0, 0, Arcade.width, Arcade.height);
+  const pop = Math.min(1, t / .35);
+  ctx.save();
+  ctx.translate(Arcade.width / 2, 200);
+  ctx.scale(.5 + pop * .5, .5 + pop * .5);
+  Arcade.outlined(ctx, "NIVEAU " + level + " RÉUSSI !", 0, -80, 34, "#9ff0b0", "#0d1326");
+  Arcade.shiny(ctx, "NIVEAU " + (level + 1), 0, 10, 104, room.color, { shine: t * 1.2 - .4 });
+  ctx.restore();
+  const next = room.levels[level];
+  if (next?.name && t > .4) Arcade.outlined(ctx, next.name, Arcade.width / 2, 300, 32, "#fff4dc", "#0d1326");
+  if (t > .9) Arcade.outlined(ctx, "Prépare-toi…", Arcade.width / 2, 360, 22, "#ffe9a8", "#0d1326");
+  if (t >= LEVEL_PAUSE) {
+    level += 1;
+    start();
+  }
 }
 
 function playMusic() {
@@ -185,9 +230,10 @@ function drawCountdown(ctx) {
   Arcade.shiny(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 120 : 92, count > 0 ? ["#e8202a", "#ff7a00", "#ffc400"][3 - count] : "#ffd23f", { shine: elapsed * 2 });
   ctx.restore();
   drawWipe(ctx, elapsed);
-  if (room.goal) {
+  const goal = levelInfo().goal ?? room.goal;
+  if (goal) {
     Arcade.box(ctx, 180, 322, 600, 60, "#141a33ee", 14);
-    Arcade.outlined(ctx, room.goal, Arcade.width / 2, 352, 28, "#ffe9a8");
+    Arcade.outlined(ctx, goal, Arcade.width / 2, 352, 28, "#ffe9a8");
   }
 }
 
@@ -219,6 +265,7 @@ function drawConfetti(ctx, dt) {
 function completed() {
   if (mode === "complete") return;
   mode = "complete";
+  resultLeft = WIN_TIME;
   found.add(room.id);
   document.querySelector('[data-room="' + room.id + '"] small').textContent = "Salle " + (Arcade.rooms.indexOf(room) + 1) + " · Réussie";
   $("pause").disabled = true;
@@ -226,14 +273,9 @@ function completed() {
   audio.stopMusic();
   sound("win");
   launchConfetti();
-  const next = Arcade.rooms[Arcade.rooms.indexOf(room) + 1];
-  if (!fixedRoom && next) {
-    showOverlay("Épreuve réussie", "Bravo, équipe !", room.success, "Salle suivante", () => briefing(next), "Rejouer", start);
-  } else if (fixedRoom) {
-    showOverlay("Épreuve réussie", next ? "Bravo, équipe !" : "Mica est libre !", room.success, "Équipe suivante", () => briefing(room), "Rejouer", start);
-  } else {
-    showOverlay("Mission terminée", "Mica est libre !", room.success, "Retour aux salles", home, "Rejouer", start);
-  }
+  const last = Arcade.rooms.indexOf(room) === Arcade.rooms.length - 1;
+  showOverlay(levelCount() > 1 ? "Tous les niveaux réussis !" : "Épreuve réussie", last ? "Mica est libre !" : "Bravo !", room.success,
+    "Joueur suivant", () => titleScreen(room));
 }
 
 function home() {
@@ -241,8 +283,9 @@ function home() {
   audio.stopMusic();
   room = null;
   game = null;
-  rotationEnd = 0;
   keyboard.clear();
+  $("games").hidden = true;
+  $("overlay").hidden = true;
   $("station").hidden = true;
   $("home").hidden = false;
   const cards = [...document.querySelectorAll(".mission")];
@@ -274,16 +317,10 @@ function togglePause() {
 
 function showAdmin() {
   if (mode === "play" || mode === "ready") togglePause();
-  $("restart").hidden = !room;
-  $("skip").hidden = !room || mode === "complete";
-  $("reset-timer").hidden = !room;
+  const playing = ["play", "ready", "paused"].includes(mode);
+  $("restart").hidden = !room || mode === "home";
+  $("skip").hidden = !playing;
   $("admin").showModal();
-}
-
-function refreshTimer() {
-  const remaining = Math.max(0, Math.ceil((rotationEnd - Date.now()) / 1000));
-  const formatted = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
-  $("rotation").textContent = rotationEnd ? "Rotation · " + formatted : "";
 }
 
 function refreshHud() {
@@ -335,7 +372,18 @@ function frame(now) {
   pauseHeld = input.pause;
   const primaryController = input.pressed("action") && !keyboard.has("action") && !input.keyboardAction;
   oldInput = input.current;
-  if (mode === "home" && !$("admin").open) {
+  if (mode === "title" && !$("admin").open) {
+    titleTime += dt;
+    Arcade.drawTitle(gameContext, room, titleTime, { number: Arcade.rooms.indexOf(room) + 1, levels: levelCount() });
+    if (titleTime > TITLE_GUARD && (input.pressed("action") || primaryController)) {
+      // ?test&niveau=2 : les tests peuvent commencer directement à un niveau.
+      level = params.has("test") ? Math.min(levelCount(), Math.max(1, Number(params.get("niveau")) || 1)) : 1;
+      sound("select");
+      start();
+    }
+  } else if (mode === "levelup" && !$("admin").open) {
+    drawLevelUp(gameContext, dt);
+  } else if (mode === "home" && !$("admin").open) {
     const cards = [...document.querySelectorAll(".mission")];
     const focused = cards.indexOf(document.activeElement);
     const step = Number(input.pressed("right") || input.pressed("down"))
@@ -356,6 +404,12 @@ function frame(now) {
     if (mode === "play") refreshHud();
   }
   if (mode === "complete" && confetti.length) drawConfetti(gameContext, dt);
+  // Fin de partie : sans personne aux commandes, la borne revient seule à l'écran titre.
+  if ((mode === "result" || mode === "complete") && !$("admin").open) {
+    resultLeft -= dt;
+    if (mode === "result") $("primary").textContent = continueLabel();
+    if (resultLeft <= 0) titleScreen(room);
+  }
   requestAnimationFrame(frame);
 }
 
@@ -380,7 +434,7 @@ for (const [index, item] of Arcade.rooms.entries()) {
   title.textContent = item.title;
   copy.append(meta, title);
   card.append(preview, copy);
-  card.addEventListener("click", () => briefing(item));
+  card.addEventListener("click", () => titleScreen(item));
   $("missions").append(card);
 }
 
@@ -393,7 +447,7 @@ window.addEventListener("keydown", event => {
     return;
   }
   const action = keyMap.get(event.code);
-  if (!action || (mode !== "play" && mode !== "ready") || event.target.closest("button, a")) return;
+  if (!action || !["play", "ready", "title"].includes(mode) || event.target.closest("button, a")) return;
   if (action === "throw" && room.id !== "course") return;
   event.preventDefault();
   keyboard.add(action);
@@ -406,20 +460,17 @@ window.addEventListener("blur", () => {
 });
 window.addEventListener("pointerdown", () => audio.unlock());
 $("pause").onclick = togglePause;
-$("back").onclick = home;
+$("games").onclick = home;
 $("home-admin").onclick = showAdmin;
 $("room-admin").onclick = showAdmin;
 $("restart").onclick = () => {
   $("admin").close();
-  start();
+  if (room) titleScreen(room);
 };
 $("skip").onclick = () => {
   $("admin").close();
-  completed();
-};
-$("reset-timer").onclick = () => {
-  rotationEnd = Date.now() + 12 * 60 * 1000;
-  refreshTimer();
+  if (mode === "paused" || mode === "ready") mode = "play";
+  levelDone();
 };
 function refreshSoundButton() {
   $("sound").textContent = soundLabels[audio.mode];
@@ -457,10 +508,9 @@ document.addEventListener("fullscreenchange", () => {
 });
 if (fixedRoom) {
   document.querySelector(".brand").removeAttribute("href");
-  briefing(fixedRoom);
+  titleScreen(fixedRoom);
 }
 if (params.has("test")) {
-  window.mica = { get game() { return game; }, get room() { return room; }, get mode() { return mode; } };
+  window.mica = { get game() { return game; }, get room() { return room; }, get mode() { return mode; }, get level() { return level; } };
 }
-setInterval(refreshTimer, 500);
 requestAnimationFrame(frame);

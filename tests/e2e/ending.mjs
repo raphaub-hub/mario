@@ -1,7 +1,9 @@
 import { open } from "./lib.mjs";
 const t = await open({ out: "out/ending" });
-await t.room(4);
+await t.room(4, "&niveau=3");
 await t.play();
+await t.eval(() => window.mica.game.debug.skipIntro());
+await t.page.waitForTimeout(1700);
 await t.eval(() => { const d = window.mica.game.debug; d.rival.hp = 1; d.rival.x = d.player.x + 120; d.rival.state = "dizzy"; d.rival.timer = 5; });
 await t.page.keyboard.press("Space");
 await t.page.waitForTimeout(500);

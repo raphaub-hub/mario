@@ -2,7 +2,13 @@
 
 Arcade.rooms.push({
   id: "arene", title: "Duel contre la princesse", color: "#ff9fbb", genre: "Duel d’arcade",
-  briefing: "La princesse Élyre retient Mica dans une bulle. Quand elle lève son ruban, protège-toi ou saute. Juste après, frappe-la avec ta lampe ! Gagne deux manches.",
+  briefing: "La princesse Élyre retient Mica dans une bulle. Quand elle lève son ruban, protège-toi ou saute. Juste après, frappe-la avec ta lampe ! Trois niveaux, de plus en plus durs.",
+  pitch: "Pare le ruban de la princesse, frappe, et libère Mica !",
+  levels: [
+    { name: "L’échauffement" },
+    { name: "Le vrai duel" },
+    { name: "La colère d’Élyre" }
+  ],
   goal: "Protège-toi, puis frappe !",
   keys: [["← →", "Se déplacer"], ["↓", "Se protéger (maintenir)"], ["↑", "Sauter"], ["Espace", "Frapper avec la lampe"]],
   controls: "← → Se déplacer · ↑ Sauter · ↓ Se protéger · Espace Frapper avec la lampe",
@@ -13,6 +19,10 @@ Arcade.rooms.push({
     const { box, circle, polygon, clamp, outlined } = Arcade;
     const floor = 410, maxHealth = 100;
     const easy = api.easy;
+    // Niveau 1 : plus lente, une seule manche à gagner. Niveau 3 : plus rapide, ruban long plus souvent.
+    const level = api.level ?? 1;
+    const lastLevel = level >= 3;
+    const winsNeeded = level === 1 ? 1 : 2;
     const fx = Arcade.createFx();
     const tune = {
       windup: easy ? 1.1 : .8,      // temps d'annonce avant le coup du ruban
@@ -29,6 +39,12 @@ Arcade.rooms.push({
       shortRibbon: 140,
       longRibbon: 200
     };
+    const pace = [1.3, 1, .8][Math.min(2, level - 1)];
+    for (const key of ["windup", "rest", "recover"]) tune[key] *= pace;
+    tune.walk /= pace;
+    const harm = [.75, 1, 1.15][Math.min(2, level - 1)];
+    tune.hurtShort = Math.round(tune.hurtShort * harm);
+    tune.hurtLong = Math.round(tune.hurtLong * harm);
     const spacing = 96;            // distance minimale entre les deux combattants
     let won = 0, lost = 0, round = 1, elapsed = 0, between = 0, ending = 0, outcome = "";
     // Écran d'ouverture façon jeu de combat d'arcade : les deux portraits face à face.
@@ -140,7 +156,7 @@ Arcade.rooms.push({
       rival.shield = Math.max(0, (rival.shield ?? 0) - dt);
       if (rival.state === "rest") {
         // Une fois sur deux, elle se protège pendant qu'elle s'approche.
-        rival.guarding = rival.shield > 0 && !rival.hurt || !easy && rival.pattern % 2 === 1 && rival.timer > .2 && gap < 170;
+        rival.guarding = rival.shield > 0 && !rival.hurt || !easy && level > 1 && rival.pattern % 2 === 1 && rival.timer > .2 && gap < 170;
         if (gap > 135 && !rival.guarding && !rival.hurt) {
           rival.x += rival.facing * tune.walk * dt;
           rival.stride += dt * 9;
@@ -149,7 +165,7 @@ Arcade.rooms.push({
           rival.state = "windup";
           rival.timer = tune.windup;
           rival.pattern += 1;
-          rival.reach = rival.pattern % 3 === 0 ? tune.longRibbon : tune.shortRibbon;
+          rival.reach = level > 1 && rival.pattern % (lastLevel ? 2 : 3) === 0 ? tune.longRibbon : tune.shortRibbon;
           rival.guarding = false;
           api.sound("warn");
         }
@@ -218,10 +234,10 @@ Arcade.rooms.push({
         fx.burst(rival.x, floor - 90, { count: 30, colors: ["#ffd45e", "#ff9fbb", "#ffffff"], speed: 380, shape: "star", size: 8 });
         api.sound("round");
         cheer = 2.4;
-        if (won >= 2) {
+        if (won >= winsNeeded) {
           ending = 2.2;
           outcome = "win";
-          fx.banner("K.O. !", { sub: "VICTOIRE !", life: 2.1, size: 120, color: "#ffd23f" });
+          fx.banner("K.O. !", { sub: lastLevel ? "VICTOIRE !" : "NIVEAU RÉUSSI !", life: 2.1, size: 120, color: "#ffd23f" });
         } else {
           between = 2.4;
           fx.banner("K.O. !", { sub: "Manche gagnée !", life: 1.8, size: 120, color: "#ffd23f" });
@@ -249,6 +265,12 @@ Arcade.rooms.push({
       const robeLight = flash ? "#ffffff" : "#9a8ed6";
       const sway = state === "dizzy" ? Math.sin(elapsed * 7) * .12 : state === "rest" ? Math.sin(rival.stride) * .03 : 0;
       circle(ctx, x, floor + 4, 46, 10, "#15233caa");
+      if (lastLevel && state !== "ko") {
+        // Niveau 3 : Élyre est en colère, une aura rouge palpite autour d'elle.
+        const pulse = .8 + Math.sin(elapsed * 6) * .2;
+        circle(ctx, x, y - 105, 78 * pulse, 118 * pulse, "#ff3c5a5c");
+        circle(ctx, x, y - 105, 58 * pulse, 98 * pulse, "#ff7a5a44");
+      }
       const file = rival.guarding && state === "rest" ? "elyre-garde.png" : { rest: "elyre-repos.png", windup: "elyre-annonce.png",
         strike: "elyre-coup.png", dizzy: "elyre-etourdie.png", ko: "elyre-ko.png" }[state] || "elyre-repos.png";
       const tilt = state === "ko" ? 0 : rival.hurt > 0 ? -facing * .16 : sway;
@@ -463,7 +485,7 @@ Arcade.rooms.push({
       }
       if (t > 1) {
         box(ctx, 250, 432, 460, 46, "#1b1d36dd", 14);
-        outlined(ctx, "Gagne deux manches !", 480, 455, 24, "#fff4dc", "#1b1d36");
+        outlined(ctx, (level > 1 ? "NIVEAU " + level + " · " : "") + (winsNeeded > 1 ? "Gagne deux manches !" : "Gagne une manche !"), 480, 455, 24, "#fff4dc", "#1b1d36");
       }
       ctx.restore();
     }
@@ -561,7 +583,8 @@ Arcade.rooms.push({
       box(ctx, 392, 322, 176, 21, "#aa6557");
       box(ctx, 392, 317, 176, 10, "#ffe0a2");
       box(ctx, 400, 332, 160, 5, "#dc9a71");
-      const free = won >= 2 && outcome === "win";
+      // La bulle n'éclate qu'à la victoire du dernier niveau.
+      const free = lastLevel && outcome === "win";
       if (!free && !Arcade.portraitImage("08-mica-bulle.png")) {
         circle(ctx, 480, 262 + bob, 43, 49, "#e5f4edab");
         circle(ctx, 480, 262 + bob, 40, 46, "#579bc153");
@@ -746,7 +769,7 @@ Arcade.rooms.push({
         drawBars(ctx);
         fx.drawScreen(ctx);
         if (intro > 0 && !preview) drawIntro(ctx);
-        if (ending && outcome === "win") {
+        if (ending && outcome === "win" && lastLevel) {
           // Victoire : Sacha et Mica réunis montent depuis le bas de l'écran.
           const rise = Math.min(1, (2.2 - ending) / .5);
           const lift = (1 - rise) * 200;

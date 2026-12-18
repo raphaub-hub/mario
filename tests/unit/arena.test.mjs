@@ -102,3 +102,17 @@ test("le duel s'ouvre sur l'écran VS, puis « MANCHE 1 » ; Espace l'abrège", 
   assert.equal(d.game.debug.intro, 0, "Espace abrège l'écran VS");
   assert.ok(d.events.sounds.includes("go"));
 });
+
+test("niveaux du duel : une manche suffit au niveau 1, la bulle n'éclate qu'au niveau 3", () => {
+  const first = makeRoom("arene", { level: 1 });
+  first.game.debug.rival.hp = 0;
+  first.run(3);
+  assert.ok(first.events.won, "niveau 1 gagné en une manche");
+  const second = makeRoom("arene", { level: 2 });
+  second.game.debug.rival.hp = 0;
+  second.run(3);
+  assert.ok(!second.events.won, "niveau 2 : il faut une deuxième manche");
+  assert.equal(second.game.debug.score.won, 1);
+  const third = makeRoom("arene", { level: 3 });
+  assert.ok(third.game.debug.tune.windup < second.game.debug.tune.windup, "niveau 3 plus rapide");
+});

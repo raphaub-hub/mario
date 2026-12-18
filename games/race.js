@@ -4,13 +4,21 @@ Arcade.rooms.push({
   id: "course", title: "Circuit des comètes", color: "#ffd176", genre: "Course-poursuite",
   briefing: "Cours jusqu’à la ligne de départ en sautant sur les monstres, puis fais la course en kart contre sept pilotes. Attrape les étoiles, évite les bananes et les bombes !",
   goal: "Cours jusqu’au DÉPART →",
+  pitch: "Saute sur les monstres, puis gagne la course de karts !",
+  // Niveau 2 : directement sur la grille (les feux de départ servent de compte à rebours).
+  levels: [
+    { name: "Le grand départ", goal: "Cours jusqu’au DÉPART →" },
+    { name: "Course au coucher du soleil", ownIntro: true }
+  ],
   keys: [["← →", "Courir / tourner"], ["↑ Espace", "Sauter"], ["↓", "Passage secret"], ["Espace", "Turbo (en kart)"], ["L", "Carapace (en kart)"]],
   music: "course",
   controls: "← → Courir ou diriger · ↑ Sauter ou accélérer · ↓ Passage secret ou frein · Espace Sauter ou turbo · L Lancer une carapace",
   success: "Au bout du circuit, Sacha reconnaît le fanion de Mica. Il flotte à l’entrée du château.",
   create(api) {
     const { circle, box, polygon, label, clamp } = Arcade;
-    const finish = 3500;
+    const level = api.level ?? 1;
+    const sunset = level >= 2;
+    const finish = sunset ? 5000 : 3500;
     const lookahead = 340;
     const horizon = 168;
     const lanes = [-.78, -.39, 0, .39, .78];
@@ -23,7 +31,7 @@ Arcade.rooms.push({
       { paint: "#ee766f", trim: "#ffe6a5", gear: "#7e5266", shape: "fin", x: -.71, z: 227, pace: 91 },
       { paint: "#a8cc5a", trim: "#edffd3", gear: "#72629a", shape: "ears", x: .68, z: 229, pace: 94 },
       { paint: "#9870d2", trim: "#ffd3df", gear: "#6d549c", shape: "visor", x: .0, z: 270, pace: 96 }
-    ].map((racer, index) => ({...racer, number: index + 2, baseLane: racer.x, slow: 0}));
+    ].map((racer, index) => ({...racer, number: index + 2, baseLane: racer.x, slow: 0, pace: racer.pace + (sunset ? 9 : 0)}));
     const impacts = {
       banana: { label: "BANANE !", speed: 43, duration: 1.15, sound: "slip", color: "#ffe46a" },
       bomb: { label: "BOUM !", speed: 30, duration: 1.6, sound: "boom", color: "#ff9d5c" },
@@ -58,12 +66,14 @@ Arcade.rooms.push({
     let atGrid = false, countdown = 0, finished = 0, finalRank = 0;
     let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0, smoke = 0, sinceStart = 0, rankPulse = 0, rankUp = true;
     const taught = { star: false, banana: false };
-    const startPath = Arcade.createStartPath(api, () => {
+    function toGrid() {
       atGrid = true;
       countdown = 1.8;
       fx.banner("3", { life: .6, size: 110, color: "#e8202a" });
       api.sound("tick");
-    });
+    }
+    const startPath = Arcade.createStartPath(api, toGrid);
+    if (sunset) toGrid();
 
     function curve(z) {
       return Math.sin(z / 233) * 112 + Math.sin(z / 440) * 65;
@@ -472,7 +482,7 @@ Arcade.rooms.push({
           if (finished <= 0) api.win();
         }
       },
-      debug: { get atGrid() { return atGrid; }, startPath: startPath.debug, get state() { return { distance, speed, lane, slowTime, starTime, turboTime, countdown, finished, rank: currentRank() }; }, items, field, setLane(v) { lane = v; } },
+      debug: { get atGrid() { return atGrid; }, finish, startPath: startPath.debug, get state() { return { distance, speed, lane, slowTime, starTime, turboTime, countdown, finished, rank: currentRank() }; }, items, field, setLane(v) { lane = v; } },
       hud() {
         return [];
       },
@@ -482,7 +492,7 @@ Arcade.rooms.push({
           return;
         }
         fx.begin(ctx);
-        Arcade.scenery.landscape(ctx, distance);
+        Arcade.scenery.landscape(ctx, distance, sunset ? "sunset" : "day");
         const edges = [];
         for (let z = distance + lookahead; z > distance; z -= 5) edges.push(project(0, z));
         edges.push(project(0, distance));
@@ -561,6 +571,11 @@ Arcade.rooms.push({
         const turn = spinTime > 0 ? Math.cos(spin * (1 - spinTime / spinTotal)) : 1;
         drawKart(ctx, point.x, point.y + hopY, 93, player, slowTime && !spinTime ? Math.sin(elapsed * 16) * .11 : 0, Boolean(starTime) && Math.floor(elapsed * 12) % 2 === 0, turn);
         fx.draw(ctx);
+        if (sunset) {
+          // Lumière chaude du soir sur toute la scène.
+          ctx.fillStyle = "#ff7a3a1c";
+          ctx.fillRect(0, 0, 960, 500);
+        }
         fx.end(ctx);
         if (!preview) drawRaceHud(ctx);
         if (!preview && (countdown > 0 || sinceStart < 1)) drawStartLights(ctx);

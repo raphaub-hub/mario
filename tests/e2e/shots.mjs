@@ -24,9 +24,9 @@ const plans = {
 };
 for (const salle of [1, 2, 3, 4]) {
   await page.goto(index + "?salle=" + salle);
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: path.join(out, salle + "-briefing.png") });
-  await page.click("#primary");
+  await page.waitForTimeout(1400);
+  await page.screenshot({ path: path.join(out, salle + "-titre.png") });
+  await page.keyboard.press("Space");
   for (const [key, ms] of plans[salle]) {
     await page.keyboard.down(key);
     await page.waitForTimeout(ms);

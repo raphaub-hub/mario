@@ -59,22 +59,34 @@ const Arcade = {
 Arcade.scenery = (() => {
   const { circle, box } = Arcade;
 
-  function landscape(ctx, distance = 0) {
+  // theme "sunset" : même paysage au coucher du soleil (niveau 2 de la course).
+  function landscape(ctx, distance = 0, theme = "day") {
+    const sunset = theme === "sunset";
     const sky = ctx.createLinearGradient(0, 0, 0, 211);
-    sky.addColorStop(0, "#1f5fc8");
-    sky.addColorStop(.6, "#4aa8ee");
-    sky.addColorStop(1, "#ffe2b0");
+    sky.addColorStop(0, sunset ? "#2c2a7c" : "#1f5fc8");
+    sky.addColorStop(.6, sunset ? "#e5607a" : "#4aa8ee");
+    sky.addColorStop(1, sunset ? "#ffc070" : "#ffe2b0");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 960, 500);
+    if (sunset) {
+      // Gros soleil orange posé sur l'horizon.
+      const glow = ctx.createRadialGradient(700, 175, 20, 700, 175, 180);
+      glow.addColorStop(0, "#fff0b0cc");
+      glow.addColorStop(1, "#ffb06000");
+      ctx.fillStyle = glow;
+      ctx.fillRect(520, 0, 360, 360);
+      circle(ctx, 700, 175, 62, 62, "#ffdc8a");
+      circle(ctx, 700, 175, 52, 52, "#fff1c0");
+    }
 
     const cloudFill = ctx.createLinearGradient(0, 21, 0, 115);
-    cloudFill.addColorStop(0, "#fffefa");
-    cloudFill.addColorStop(.6, "#f5feff");
-    cloudFill.addColorStop(1, "#9edff0");
+    cloudFill.addColorStop(0, sunset ? "#ffe6ee" : "#fffefa");
+    cloudFill.addColorStop(.6, sunset ? "#ffc2cf" : "#f5feff");
+    cloudFill.addColorStop(1, sunset ? "#d07ca8" : "#9edff0");
     const drift = Math.sin(distance / 570) * 29;
     for (const [x, y, width] of [[97, 60, 66], [412, 77, 41], [771, 46, 70], [955, 81, 31]]) {
       const cx = x + drift;
-      circle(ctx, cx, y + 18, width, width * .23, "#64bde377");
+      circle(ctx, cx, y + 18, width, width * .23, sunset ? "#a0508877" : "#64bde377");
       ctx.beginPath();
       for (const [dx, dy, rx, ry] of [[-.61,.19,.39,.24],[-.29,.06,.36,.33],[.1,-.03,.41,.42],[.46,.11,.38,.30],[.68,.22,.35,.23]]) {
         const px = cx + width * (dx + rx);
@@ -96,17 +108,17 @@ Arcade.scenery = (() => {
     ];
     for (const [x, y, w, h, light, shade] of hills) {
       const tint = ctx.createLinearGradient(x - w * .5, y - h, x + w * .45, y + 24);
-      tint.addColorStop(0, light);
-      tint.addColorStop(1, shade);
+      tint.addColorStop(0, sunset ? Arcade.mix(light, "#ff9a7a", .45) : light);
+      tint.addColorStop(1, sunset ? Arcade.mix(shade, "#6a3a8a", .45) : shade);
       circle(ctx, x + shift, y, w, h, tint);
       circle(ctx, x + shift - w * .2, y - h * .58, w * .062, h * .045, "#e5ffbd42");
       circle(ctx, x + shift - w * .06, y - h * .46, w * .035, h * .032, "#e5ffbd33");
     }
 
     const meadow = ctx.createLinearGradient(0, 130, 0, 500);
-    meadow.addColorStop(0, "#adf16b");
-    meadow.addColorStop(.42, "#77cd52");
-    meadow.addColorStop(1, "#4aa457");
+    meadow.addColorStop(0, sunset ? "#d8d26a" : "#adf16b");
+    meadow.addColorStop(.42, sunset ? "#9aae52" : "#77cd52");
+    meadow.addColorStop(1, sunset ? "#5a8a57" : "#4aa457");
     ctx.fillStyle = meadow;
     ctx.beginPath();
     ctx.moveTo(0, 132);
@@ -125,9 +137,9 @@ Arcade.scenery = (() => {
       circle(ctx, x - radius * .3, y - radius * .42, radius * .53, radius * .34, "#96e080");
     }
     const verge = ctx.createLinearGradient(0, 160, 0, 500);
-    verge.addColorStop(0, "#9fe660");
-    verge.addColorStop(.74, "#65bd52");
-    verge.addColorStop(1, "#4aa557");
+    verge.addColorStop(0, sunset ? "#c8d060" : "#9fe660");
+    verge.addColorStop(.74, sunset ? "#82a852" : "#65bd52");
+    verge.addColorStop(1, sunset ? "#5a9057" : "#4aa557");
     ctx.fillStyle = verge;
     ctx.beginPath();
     ctx.moveTo(0, 196);

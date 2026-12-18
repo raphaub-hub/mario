@@ -2,8 +2,14 @@
 
 Arcade.rooms.push({
   id: "ville", title: "Le bourg des lucioles", color: "#85e0d0", genre: "Missions en ville",
-  briefing: "Trois missions dans le bourg, dans l’ordre que tu veux : rallumer la tour radio, livrer un colis en kart et envoyer le signal du poste. Suis les flèches jaunes !",
+  briefing: "Trois missions dans le bourg, une par niveau : rallumer la tour radio, livrer un colis en kart, puis envoyer le signal du poste. Suis les flèches jaunes !",
   goal: "Suis les flèches jaunes !",
+  pitch: "Aide les habitants du bourg : une mission par niveau !",
+  levels: [
+    { name: "La tour radio", goal: "Rallume la tour radio !" },
+    { name: "Le colis express", goal: "Livre le colis au quai, en kart !" },
+    { name: "Le signal du poste", goal: "Envoie le signal du poste !" }
+  ],
   keys: [["← ↑ → ↓", "Se déplacer"], ["Espace", "Faire l’action affichée"]],
   controls: "Flèches Se déplacer · Espace Faire l’action affichée (prendre, parler, monter dans un kart…)",
   music: "ville",
@@ -12,6 +18,14 @@ Arcade.rooms.push({
     const { box, circle, polygon, distance, clamp, outlined } = Arcade;
     const fx = Arcade.createFx();
     const player = { x: 122, y: 242, dx: 1, dy: 0 };
+    // Une mission par niveau ; celles des niveaux précédents sont déjà faites.
+    const missionOrder = ["radio", "delivery", "signal"];
+    const mission = missionOrder[Math.min(2, (api.level ?? 1) - 1)];
+    const tips = {
+      radio: "La batterie de la tour est à l’atelier !",
+      delivery: "Les colis partent du marché, en bas à gauche. Prends un kart !",
+      signal: "Au poste, regarde bien les flèches, puis refais-les !"
+    };
     const cars = [
       { x: 209, y: 243, color: "#96cbf6" },
       { x: 434, y: 405, color: "#f4a16d" },
@@ -33,8 +47,8 @@ Arcade.rooms.push({
       { x: 803, y: 173, w: 119, h: 76 }
     ];
     const residents = [
-      { x: 69, y: 191, name: "Nomi", tip: "La batterie de la tour est à l’atelier !", color: "#bca4e5", talk: 0, speaker: "nomi" },
-      { x: 734, y: 94, name: "Pollen", tip: "Au poste, regarde bien les flèches, puis refais-les !", color: "#e5aa80", talk: 0, speaker: "pollen" }
+      { x: 69, y: 191, name: "Nomi", tip: tips[mission], color: "#bca4e5", talk: 0, speaker: "nomi" },
+      { x: 734, y: 94, name: "Pollen", tip: tips[mission], color: "#e5aa80", talk: 0, speaker: "pollen" }
     ];
     // Qui parle dans la boîte de dialogue : portrait fourni (assets/portraits) ou dessiné.
     const speakers = {
@@ -60,9 +74,9 @@ Arcade.rooms.push({
     const fireflies = Array.from({ length: 14 }, () => ({ x: random() * 960, y: random() * 500, phase: random() * 6 }));
     const ladder = { x: 384, y: 193, name: "Toit-terrasse" };
     const planters = [327, 353, 381].map(x => ({ x, y: 134 }));
-    const orders = ["left", "up", "right", "up"];
+    const orders = mission === "signal" ? ["left", "up", "right", "down", "up"] : ["left", "up", "right", "up"];
     const tones = { left: 523, up: 659, right: 784, down: 440 };
-    const completion = new Set();
+    const completion = new Set(missionOrder.slice(0, missionOrder.indexOf(mission)));
     let onRoof = false, car = null, battery = false, packageHeld = false, delivery = 0, lastTick = 0;
     let timeLeft = 0, time = 0, still = 0;
     let signal = null;   // { phase: "show" | "input" | "fail", t, index }
@@ -84,7 +98,7 @@ Arcade.rooms.push({
       api.sound("mission");
       fx.banner("MISSION RÉUSSIE !", { sub: text + " · " + completion.size + " / 3", life: 2, size: 56 });
       fx.burst(player.x, player.y - 20, { count: 24, colors: ["#ffd45e", "#7fe3d0", "#ff9fbb", "#ffffff"], speed: 280, shape: "star", size: 7 });
-      if (completion.size === 3) win = 2;
+      if (id === mission) win = 2;
     }
     let win = 0;
     function startSignal() {
@@ -111,17 +125,17 @@ Arcade.rooms.push({
       } };
       if (site) {
         const at = { x: site.x, y: site.y - 36 };
-        if (site.id === "atelier" && !completion.has("radio") && !battery) return { ...at, label: "Prendre la batterie", run() {
+        if (site.id === "atelier" && mission === "radio" && !completion.has("radio") && !battery) return { ...at, label: "Prendre la batterie", run() {
           battery = true;
           timeLeft = 0;
           api.sound("pickup");
           fx.popup(player.x, player.y - 40, "Batterie !", { color: "#ffd45e", size: 26 });
           say("Tiens, la batterie ! Branche-la à la tour radio.", "mecano");
         } };
-        if (site.id === "tour" && !completion.has("radio")) return battery
+        if (site.id === "tour" && mission === "radio" && !completion.has("radio")) return battery
           ? { ...at, label: "Brancher la batterie", run() { battery = false; finish("radio", "La tour radio est rallumée"); } }
           : { ...at, label: "Regarder", run() { say("Il manque la batterie : elle est à l’atelier.", "pollen"); api.sound("door"); } };
-        if (site.id === "marche" && !completion.has("delivery") && !packageHeld) return { ...at, label: "Prendre le colis", run() {
+        if (site.id === "marche" && mission === "delivery" && !completion.has("delivery") && !packageHeld) return { ...at, label: "Prendre le colis", run() {
           packageHeld = true;
           delivery = api.easy ? 45 : 30;
           lastTick = Math.ceil(delivery);
@@ -132,8 +146,8 @@ Arcade.rooms.push({
         if (site.id === "quai" && packageHeld) return car
           ? { ...at, label: "Livrer le colis", run() { packageHeld = false; delivery = 0; finish("delivery", "Colis livré au quai"); } }
           : { ...at, label: "Il faut un kart !", run() { say("Le colis se livre en kart : va chercher un kart garé."); api.sound("door"); } };
-        if (site.id === "quai" && !completion.has("delivery")) return { ...at, label: "Regarder", run() { say("Les colis sont au marché.", "marchande"); } };
-        if (site.id === "poste" && !completion.has("signal")) return { ...at, label: "Envoyer le signal", run: startSignal };
+        if (site.id === "quai" && mission === "delivery" && !completion.has("delivery")) return { ...at, label: "Regarder", run() { say("Les colis sont au marché.", "marchande"); } };
+        if (site.id === "poste" && mission === "signal" && !completion.has("signal")) return { ...at, label: "Envoyer le signal", run: startSignal };
       }
       if (car) return { label: "Descendre du kart", x: player.x, y: player.y - 30, run() {
         car = null;
@@ -153,18 +167,15 @@ Arcade.rooms.push({
     function targets() {
       if (packageHeld) return car ? [sites[3]] : [sites[3], ...cars];
       if (battery) return [sites[1]];
-      const list = [];
-      if (!completion.has("radio")) list.push(sites[0]);
-      if (!completion.has("delivery")) list.push(sites[2]);
-      if (!completion.has("signal")) list.push(sites[4]);
-      return list;
+      if (completion.has(mission)) return [];
+      return [{ radio: sites[0], delivery: sites[2], signal: sites[4] }[mission]];
     }
 
     function objective() {
-      if (completion.size === 3) return "Bravo ! Les trois missions sont faites";
+      if (completion.has(mission)) return "Bravo ! Mission réussie";
       if (packageHeld) return car ? "Livre le colis au quai !" : "Monte dans un kart pour livrer le colis";
       if (battery) return "Apporte la batterie à la tour radio";
-      return "Choisis une mission : suis une flèche jaune";
+      return { radio: "Va chercher la batterie à l’atelier", delivery: "Va chercher le colis au marché", signal: "Va au poste envoyer le signal" }[mission];
     }
 
     function updateSignal(dt, input) {
@@ -341,7 +352,7 @@ Arcade.rooms.push({
       const lit = signal.phase === "show" ? Math.floor(signal.t / .65) : -1;
       const litOn = signal.phase === "show" && signal.t % .65 < .5;
       for (let i = 0; i < orders.length; i++) {
-        const x = 360 + i * 80, y = 250;
+        const x = 480 - (orders.length - 1) * 40 + i * 80, y = 250;
         let fill = "#33415e", text = "#55627e", glyph = "?";
         if (signal.phase === "show") {
           if (i === lit && litOn) { fill = "#ffd45e"; text = "#2a2440"; glyph = Arcade.keyName(orders[i]); }
