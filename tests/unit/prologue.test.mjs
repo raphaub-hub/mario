@@ -82,3 +82,20 @@ test("le passage secret s'ouvre avec ↓ près du conduit", () => {
   d.hold("right").run(4);
   assert.ok(p.count >= 8);
 });
+
+test("un monstre écrasé lâche une pièce qui file vers le compteur", () => {
+  const d = makeRoom("course");
+  const p = d.game.debug.startPath;
+  const monster = p.monsters[0];
+  d.run(1 / 60);
+  const before = p.count;
+  p.player.x = monster.x;
+  p.player.y = monster.y - monster.height - 30;
+  p.player.vy = 200;
+  p.player.grounded = false;
+  d.until(() => !monster.active, 1);
+  assert.equal(p.count, before, "pas encore arrivée");
+  d.run(.9);
+  assert.equal(d.game.debug.startPath.count, before + 1, "la pièce est comptée en arrivant");
+  assert.ok(d.events.sounds.filter(name => name === "coin").length >= 1);
+});

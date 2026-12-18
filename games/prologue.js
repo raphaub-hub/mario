@@ -31,7 +31,9 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
   const fx = Arcade.createFx();
   let elapsed = 0, secret = false, savedX = 0, count = 0;
   let hearts = maxHearts, hurt = 0, invulnerable = 0, knockback = 0, respawn = 0, lostHeart = 0;
-  let coyote = 0, jumpBuffer = 0, checkpoint = 85, stomped = 0, wasGrounded = true, squash = 0;
+  let coyote = 0, jumpBuffer = 0, checkpoint = 85, stomped = 0, wasGrounded = true, squash = 0, counterBump = 0;
+  // Pièces qui s'envolent d'un monstre écrasé vers le compteur (coordonnées d'écran).
+  const flyers = [];
 
   function collect(coin, x, y) {
     coin.found = true;
@@ -204,6 +206,8 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
         fx.shake(4, .12);
         fx.burst(monster.x, top + 6, { count: 12, colors: ["#fff3a0", "#ffffff", monster.coat], speed: 220, size: 5 });
         fx.popup(monster.x, top - 22, stomped === 1 ? "BIEN JOUÉ !" : "POF !", { color: "#ffe27a", size: stomped === 1 ? 30 : 28 });
+        const camera = clamp(player.x - 267, 0, gate - 855);
+        flyers.push({ x: monster.x - camera, y: top - 10, sx: monster.x - camera, sy: top - 10, t: 0 });
         api.sound("stomp");
       } else if (invulnerable <= 0 && respawn <= 0) {
         hurtPlayer(monster);
@@ -427,6 +431,17 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
       }
       if (player.grounded && !wasGrounded) squash = .16;
       squash = Math.max(0, squash - dt);
+      counterBump = Math.max(0, counterBump - dt);
+      for (const coin of flyers) {
+        coin.t += dt / .7;
+        if (coin.t >= 1 && !coin.done) {
+          coin.done = true;
+          count += 1;
+          counterBump = .3;
+          api.sound("coin");
+        }
+      }
+      for (let i = flyers.length - 1; i >= 0; i--) if (flyers[i].done) flyers.splice(i, 1);
       if (player.grounded && !wasGrounded && falling > 250) {
         fx.burst(player.x, player.y, { count: 6, colors: ["#e9f6d0", "#c9e6a8"], speed: 90, angle: -Math.PI / 2, spread: Math.PI, gravity: 200, shape: "puff", size: 4, life: .35 });
       }
@@ -548,7 +563,19 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     const cx = 80 + maxHearts * 40;
     box(ctx, cx, 12, 112, 48, "#1b1d36dd", 12);
     drawCoin(ctx, cx + 28, 36);
-    Arcade.outlined(ctx, "× " + count, cx + 50, 37, 24, "#fff4dc", "#1b1d36", "left");
+    const bump = 1 + Math.sin(counterBump / .3 * Math.PI) * .35;
+    ctx.save();
+    ctx.translate(cx + 50, 37);
+    ctx.scale(bump, bump);
+    Arcade.outlined(ctx, "× " + count, 0, 0, 24, counterBump ? "#ffe27a" : "#fff4dc", "#1b1d36", "left");
+    ctx.restore();
+    for (const coin of flyers) {
+      // Trajet en cloche : la pièce saute du monstre puis file vers le compteur.
+      const t = Math.min(1, coin.t);
+      const x = coin.sx + (cx + 28 - coin.sx) * t;
+      const y = coin.sy + (36 - coin.sy) * t - Math.sin(t * Math.PI) * 90;
+      drawCoin(ctx, x, y);
+    }
     if (secret) {
       box(ctx, 650, 12, 296, 48, "#1b1d36dd", 12);
       Arcade.outlined(ctx, "Salle secrète !", 798, 37, 22, "#a8f0d0", "#1b1d36");

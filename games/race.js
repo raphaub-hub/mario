@@ -56,7 +56,7 @@ Arcade.rooms.push({
     const shells = [];
     let shellCooldown = 0, shellHitTime = 0;
     let atGrid = false, countdown = 0, finished = 0, finalRank = 0;
-    let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0, smoke = 0, sinceStart = 0;
+    let spin = 0, spinTime = 0, spinTotal = 1, hop = 0, lastRank = 8, rankCooldown = 0, smoke = 0, sinceStart = 0, rankPulse = 0, rankUp = true;
     const taught = { star: false, banana: false };
     const startPath = Arcade.createStartPath(api, () => {
       atGrid = true;
@@ -282,6 +282,11 @@ Arcade.rooms.push({
     }
 
     function drawSpeedLines(ctx, power, color) {
+      // Les traits de vitesse restent sous l'affichage du haut.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 84, 960, 416);
+      ctx.clip();
       ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.globalAlpha = Math.min(1, power);
@@ -295,6 +300,7 @@ Arcade.rooms.push({
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     // Feu de départ suspendu : rouge, rouge, rouge… puis tout vert.
@@ -326,7 +332,13 @@ Arcade.rooms.push({
     function drawRaceHud(ctx) {
       const rank = finished ? finalRank : currentRank();
       box(ctx, 14, 12, 150, 64, "#1b1d36e0", 14);
-      Arcade.outlined(ctx, ordinal(rank), 70, 44, 46, rank === 1 ? "#ffd23f" : rank <= 3 ? "#ffa64a" : "#fff4dc", "#0b0a18");
+      const pulse = 1 + Math.sin(rankPulse / .6 * Math.PI) * .45;
+      ctx.save();
+      ctx.translate(70, 44);
+      ctx.scale(pulse, pulse);
+      const flash = rankPulse > 0 ? (rankUp ? "#7fff9a" : "#ff7a7a") : rank === 1 ? "#ffd23f" : rank <= 3 ? "#ffa64a" : "#fff4dc";
+      Arcade.outlined(ctx, ordinal(rank), 0, 0, 46, flash, "#0b0a18");
+      ctx.restore();
       Arcade.outlined(ctx, "/ 8", 132, 54, 20, "#bdc9dc", "#1b1d36");
       // Barre de progression : tous les pilotes et l'arrivée.
       const left = 200, width = 520;
@@ -440,6 +452,9 @@ Arcade.rooms.push({
           api.sound("blip");
           rankCooldown = .5;
         }
+        // La place grossit et change de couleur à chaque changement, comme sur les bornes.
+        if (rank !== lastRank) { rankPulse = .6; rankUp = rank < lastRank; }
+        rankPulse = Math.max(0, rankPulse - dt);
         lastRank = rank;
         if (!finished && distance >= finish) {
           finished = 2;
