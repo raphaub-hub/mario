@@ -249,6 +249,15 @@ Arcade.rooms.push({
       const robeLight = flash ? "#ffffff" : "#9a8ed6";
       const sway = state === "dizzy" ? Math.sin(elapsed * 7) * .12 : state === "rest" ? Math.sin(rival.stride) * .03 : 0;
       circle(ctx, x, floor + 4, 46, 10, "#15233caa");
+      const file = rival.guarding && state === "rest" ? "elyre-garde.png" : { rest: "elyre-repos.png", windup: "elyre-annonce.png",
+        strike: "elyre-coup.png", dizzy: "elyre-etourdie.png", ko: "elyre-ko.png" }[state];
+      const tilt = state === "ko" ? 0 : rival.hurt > 0 ? -facing * .16 : sway;
+      // Image tournée vers la gauche : on la retourne quand Élyre regarde à droite.
+      if (file && Arcade.drawSprite(ctx, file, x, y, 205, { flip: facing > 0, rotate: tilt, alpha: flash ? .5 : 1 })) {
+        if (state === "strike") drawRibbon(ctx, x - facing * 6, y - 128);
+        drawShield(ctx);
+        return;
+      }
       ctx.save();
       ctx.translate(x, y);
       if (state === "ko") { ctx.scale(1.08, .7); ctx.rotate(-facing * .18); }
@@ -314,10 +323,22 @@ Arcade.rooms.push({
         ctx.stroke();
         Arcade.star(ctx, hx, hy - 8, 10 + t * 8 + Math.sin(elapsed * 30) * 3, "#ffe4ab");
       }
-      if (state === "strike") {
+      if (state === "strike") drawRibbon(ctx, x + facing * 44, y - 78);
+      if (state === "dizzy" || state === "ko") {
+        for (let i = 0; i < 3; i++) {
+          const a = elapsed * 5 + i * Math.PI * 2 / 3;
+          Arcade.star(ctx, x + Math.cos(a) * 30, y - (state === "ko" ? 125 : 170) + Math.sin(a) * 9, 8, "#ffe27a");
+        }
+      }
+      drawShield(ctx);
+    }
+
+    // Le ruban pendant le coup : sa longueur est la vraie portée de l'attaque.
+    function drawRibbon(ctx, sx, sy) {
+      const { x, facing } = rival;
+      {
         const length = ribbonLength();
-        const sx = x + facing * 44, sy = y - 78;
-        const tipX = x + facing * length, tipY = y - 66;
+        const tipX = x + facing * length, tipY = floor - 66;
         ctx.lineCap = "round";
         for (const [width, color] of [[12, "#d6589c"], [6, "#ffc2e4"]]) {
           ctx.strokeStyle = color;
@@ -329,12 +350,12 @@ Arcade.rooms.push({
         }
         Arcade.star(ctx, tipX, tipY, 14, "#ffe4ab");
       }
-      if (state === "dizzy" || state === "ko") {
-        for (let i = 0; i < 3; i++) {
-          const a = elapsed * 5 + i * Math.PI * 2 / 3;
-          Arcade.star(ctx, x + Math.cos(a) * 30, y - (state === "ko" ? 125 : 170) + Math.sin(a) * 9, 8, "#ffe27a");
-        }
-      }
+    }
+
+    // Bouclier rose : elle se protège, inutile de frapper.
+    function drawShield(ctx) {
+      const { x, facing } = rival;
+      const y = floor;
       if (rival.guarding) {
         circle(ctx, x + facing * 34, y - 80, 30, 62, "#ffb6dc55");
         circle(ctx, x + facing * 34, y - 80, 20, 48, "#ffe0f066");
@@ -447,40 +468,10 @@ Arcade.rooms.push({
       ctx.restore();
     }
 
-    function drawStage(ctx) {
-      // Duel de nuit dans la cour du palais : ciel violet, étoiles, lune, palais illuminé.
-      const sky = ctx.createLinearGradient(0, 0, 0, 340);
-      sky.addColorStop(0, "#120d36");
-      sky.addColorStop(.55, "#3a2272");
-      sky.addColorStop(1, "#c8587e");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, 960, 500);
-      for (const [x, y, phase] of stars) {
-        const twinkle = .5 + .5 * Math.sin(elapsed * 2.5 + phase);
-        circle(ctx, x, y, 1.2 + twinkle, 1.2 + twinkle, "#fff6dc" + (twinkle > .5 ? "ee" : "88"));
-      }
-      circle(ctx, 800, 150, 60, 60, "#fff3c41a");
-      circle(ctx, 800, 150, 36, 36, "#fff6d8");
-      circle(ctx, 812, 142, 30, 30, "#f1e6c0");
-      circle(ctx, 790, 160, 6, 6, "#e2d4a8");
-      circle(ctx, 806, 138, 4, 4, "#e2d4a8");
-      // Silhouette du palais, fenêtres allumées
-      ctx.fillStyle = "#2a1b52";
-      ctx.fillRect(300, 190, 360, 140);
-      for (const [x, w, h] of [[300, 50, 190], [610, 50, 190], [455, 50, 230]]) {
-        ctx.fillRect(x, 330 - h, w, h);
-        polygon(ctx, [[x - 8, 330 - h], [x + w + 8, 330 - h], [x + w / 2, 330 - h - 46]], "#2a1b52");
-      }
-      for (let i = 0; i < 14; i++) {
-        const x = 318 + (i % 7) * 48, y = 214 + Math.floor(i / 7) * 46;
-        box(ctx, x, y, 14, 22, (i * 7) % 5 ? "#ffd27a" : "#ff9f5a", 6);
-      }
-      for (const [x, y, w, h] of [[-40, 330, 260, 90], [180, 336, 200, 70], [620, 334, 220, 80], [860, 330, 220, 100]]) {
-        circle(ctx, x, y, w, h, "#24194a");
-      }
+    function drawCrowd(ctx, lift = 0) {
       for (const person of crowd) {
         const hop = Math.abs(Math.sin(elapsed * (cheer ? 12 : 2.2) + person.phase)) * (cheer ? 12 : 2.5);
-        const y = 306 - person.row * 12 - hop;
+        const y = 306 - lift - person.row * 12 - hop;
         if (cheer) {
           ctx.strokeStyle = "#ffdeb1";
           ctx.lineWidth = 4;
@@ -495,33 +486,76 @@ Arcade.rooms.push({
         polygon(ctx, [[person.x - 17, y - 3], [person.x - 10, y - 19], [person.x, y - 23], [person.x + 10, y - 19], [person.x + 17, y - 3]], person.color);
         circle(ctx, person.x - 5, y - 13, 2.5, 2.5, "#ffffff88");
       }
-      box(ctx, 0, 337, 960, 73, "#bc7953", 0);
-      for (let row = 0; row < 3; row++) {
-        for (let x = -17 + row % 2 * 20; x < 960; x += 40) {
-          box(ctx, x, 342 + row * 23, 36, 18, row === 1 ? "#d59267" : "#e4a77b", 3);
+    }
+
+    function drawStage(ctx) {
+      const decor = Arcade.spriteImage("decor-duel.jpg");
+      if (decor) {
+        // Décor dessiné : la cour du palais de nuit. La balustrade repasse devant la foule,
+        // dont on ne voit que les chapeaux qui sautent.
+        ctx.drawImage(decor, 0, -30, 960, 537);
+        drawCrowd(ctx, 14);
+        ctx.drawImage(decor, 0, 316, 960, 66, 0, 286, 960, 66);
+      } else {
+        // Duel de nuit dans la cour du palais : ciel violet, étoiles, lune, palais illuminé.
+        const sky = ctx.createLinearGradient(0, 0, 0, 340);
+        sky.addColorStop(0, "#120d36");
+        sky.addColorStop(.55, "#3a2272");
+        sky.addColorStop(1, "#c8587e");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 960, 500);
+        for (const [x, y, phase] of stars) {
+          const twinkle = .5 + .5 * Math.sin(elapsed * 2.5 + phase);
+          circle(ctx, x, y, 1.2 + twinkle, 1.2 + twinkle, "#fff6dc" + (twinkle > .5 ? "ee" : "88"));
         }
+        circle(ctx, 800, 150, 60, 60, "#fff3c41a");
+        circle(ctx, 800, 150, 36, 36, "#fff6d8");
+        circle(ctx, 812, 142, 30, 30, "#f1e6c0");
+        circle(ctx, 790, 160, 6, 6, "#e2d4a8");
+        circle(ctx, 806, 138, 4, 4, "#e2d4a8");
+        // Silhouette du palais, fenêtres allumées
+        ctx.fillStyle = "#2a1b52";
+        ctx.fillRect(300, 190, 360, 140);
+        for (const [x, w, h] of [[300, 50, 190], [610, 50, 190], [455, 50, 230]]) {
+          ctx.fillRect(x, 330 - h, w, h);
+          polygon(ctx, [[x - 8, 330 - h], [x + w + 8, 330 - h], [x + w / 2, 330 - h - 46]], "#2a1b52");
+        }
+        for (let i = 0; i < 14; i++) {
+          const x = 318 + (i % 7) * 48, y = 214 + Math.floor(i / 7) * 46;
+          box(ctx, x, y, 14, 22, (i * 7) % 5 ? "#ffd27a" : "#ff9f5a", 6);
+        }
+        for (const [x, y, w, h] of [[-40, 330, 260, 90], [180, 336, 200, 70], [620, 334, 220, 80], [860, 330, 220, 100]]) {
+          circle(ctx, x, y, w, h, "#24194a");
+        }
+        drawCrowd(ctx);
+        box(ctx, 0, 337, 960, 73, "#bc7953", 0);
+        for (let row = 0; row < 3; row++) {
+          for (let x = -17 + row % 2 * 20; x < 960; x += 40) {
+            box(ctx, x, 342 + row * 23, 36, 18, row === 1 ? "#d59267" : "#e4a77b", 3);
+          }
+        }
+        box(ctx, 0, 331, 960, 12, "#588e4d", 3);
+        box(ctx, 0, 327, 960, 9, "#a7d668", 3);
+        for (const x of [25, 201, 358, 602, 759, 935]) {
+          box(ctx, x - 15, 100, 30, 309, "#ae6b53", 5);
+          box(ctx, x - 11, 107, 20, 290, "#e0a57b", 4);
+          for (let y = 122; y < 337; y += 23) box(ctx, x - 12, y, 24, 3, "#915e4f", 0);
+          box(ctx, x - 23, 92, 46, 27, "#d4936d", 5);
+          box(ctx, x - 23, 92, 46, 8, "#85b461", 5);
+          box(ctx, x - 20, 393, 40, 17, "#9b614d", 4);
+          const flicker = 1 + Math.sin(elapsed * 9 + x) * .08;
+          circle(ctx, x, 80, 30 * flicker, 30 * flicker, "#ffb85a2e");
+          box(ctx, x - 8, 70, 16, 20, "#ffd27a", 5);
+          box(ctx, x - 10, 66, 20, 6, "#6b3d2e", 3);
+        }
+        for (const x of [108, 854]) {
+          Arcade.scenery.terrace(ctx, x, 369, 51);
+          Arcade.mushroom(ctx, x - 26, 324, 1.38, "#c479a6");
+          Arcade.mushroom(ctx, x + 26, 324, 1.15, "#e39773");
+        }
+        Arcade.scenery.conduit(ctx, 285, 332, 26);
+        Arcade.scenery.conduit(ctx, 674, 332, 26);
       }
-      box(ctx, 0, 331, 960, 12, "#588e4d", 3);
-      box(ctx, 0, 327, 960, 9, "#a7d668", 3);
-      for (const x of [25, 201, 358, 602, 759, 935]) {
-        box(ctx, x - 15, 100, 30, 309, "#ae6b53", 5);
-        box(ctx, x - 11, 107, 20, 290, "#e0a57b", 4);
-        for (let y = 122; y < 337; y += 23) box(ctx, x - 12, y, 24, 3, "#915e4f", 0);
-        box(ctx, x - 23, 92, 46, 27, "#d4936d", 5);
-        box(ctx, x - 23, 92, 46, 8, "#85b461", 5);
-        box(ctx, x - 20, 393, 40, 17, "#9b614d", 4);
-        const flicker = 1 + Math.sin(elapsed * 9 + x) * .08;
-        circle(ctx, x, 80, 30 * flicker, 30 * flicker, "#ffb85a2e");
-        box(ctx, x - 8, 70, 16, 20, "#ffd27a", 5);
-        box(ctx, x - 10, 66, 20, 6, "#6b3d2e", 3);
-      }
-      for (const x of [108, 854]) {
-        Arcade.scenery.terrace(ctx, x, 369, 51);
-        Arcade.mushroom(ctx, x - 26, 324, 1.38, "#c479a6");
-        Arcade.mushroom(ctx, x + 26, 324, 1.15, "#e39773");
-      }
-      Arcade.scenery.conduit(ctx, 285, 332, 26);
-      Arcade.scenery.conduit(ctx, 674, 332, 26);
       polygon(ctx, [[430, 80], [530, 80], [574, 342], [386, 342]], "#ffeb942b");
       const bob = Math.sin(elapsed * 2.4) * 5;
       box(ctx, 392, 322, 176, 21, "#aa6557");
@@ -545,9 +579,11 @@ Arcade.rooms.push({
         box(ctx, 464, micaY - 16, 32, 9, "#83d4c7");
         circle(ctx, 485, micaY, 2, 3, "#3f3c59");
       }
-      box(ctx, 0, 410, 960, 90, "#955f62", 0);
-      box(ctx, 0, 408, 960, 5, "#eeb07e", 0);
-      for (let i = 0; i < 17; i++) polygon(ctx, [[i * 59, 415], [i * 59 + 2, 415], [(i - 8) * 87 + 480, 500], [(i - 8) * 87 + 476, 500]], "#735361");
+      if (!decor) {
+        box(ctx, 0, 410, 960, 90, "#955f62", 0);
+        box(ctx, 0, 408, 960, 5, "#eeb07e", 0);
+        for (let i = 0; i < 17; i++) polygon(ctx, [[i * 59, 415], [i * 59 + 2, 415], [(i - 8) * 87 + 480, 500], [(i - 8) * 87 + 476, 500]], "#735361");
+      }
     }
 
     function drawPlayer(ctx) {

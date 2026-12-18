@@ -111,6 +111,25 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
   function drawMonster(ctx, monster) {
     const { x, width, height, species, coat, active, poof } = monster;
     const base = monster.y;
+    const file = { spore: "monstre-spore.png", mote: "monstre-plumeau.png", glider: "monstre-planeur.png", beetle: "monstre-scarabee.png" }[species];
+    const look = height * 1.45;
+    if (!active && monster.squash > 0 && Arcade.spriteImage(file)) {
+      // Écrasé : l'image s'aplatit d'un coup avant de disparaître.
+      ctx.save();
+      ctx.translate(x, base);
+      ctx.scale(1.35, .32);
+      Arcade.drawSprite(ctx, file, 0, 0, look);
+      ctx.restore();
+      return;
+    }
+    if (active && Arcade.spriteImage(file)) {
+      // Image tournée vers la gauche : retournée quand le monstre part à droite.
+      const heading = Math.cos(elapsed * monster.pace + monster.phase);
+      const hop = Math.abs(Math.sin(elapsed * 13 + monster.phase)) * 2.5;
+      if (species !== "glider") circle(ctx, x, base, width * 1.19, 5, "#25563e60");
+      Arcade.drawSprite(ctx, file, x, base - hop, look, { flip: heading > 0 });
+      return;
+    }
     if (!active) {
       if (monster.squash > 0) {
         // Écrasé : tout plat, les yeux en croix, juste avant de disparaître.

@@ -422,6 +422,9 @@ Arcade.createFx = function createFx() {
 // pose : idle, run, jump, hurt, guard, attack, ko. Origine : entre les pieds.
 Arcade.drawSacha = function drawSacha(ctx, x, y, options = {}) {
   const { facing = 1, pose = "idle", stride = 0, scale = 1, tint = null, lamp = false } = options;
+  const poseFile = { idle: "sacha-repos.png", jump: "sacha-saut.png", hurt: "sacha-aie.png", guard: "sacha-garde.png",
+    attack: "sacha-frappe.png", ko: "sacha-ko.png", run: Math.sin(stride) > 0 ? "sacha-course-1.png" : "sacha-course-2.png" }[pose];
+  if (poseFile && Arcade.drawSprite(ctx, poseFile, x, y, 66 * scale, { flip: facing < 0, alpha: tint ? .45 : 1 })) return;
   const { box, circle, polygon } = Arcade;
   const running = pose === "run";
   const airborne = pose === "jump";
@@ -577,6 +580,24 @@ Arcade.spriteImage = function spriteImage(file) {
   }
   const image = Arcade.sprites[file];
   return image && image.complete && image.naturalWidth ? image : null;
+};
+
+// Dessine une image de personnage, pieds en (x, y). unit = hauteur de référence du
+// personnage à l'écran ; chaque pose a sa propre taille relative (Arcade.spriteInfo).
+// Image tournée vers la droite par défaut ; flip la retourne. Renvoie false si elle manque.
+Arcade.drawSprite = function drawSprite(ctx, file, x, y, unit, options = {}) {
+  const image = Arcade.spriteImage(file);
+  if (!image) return false;
+  const [relative = 1, anchor = .5] = Arcade.spriteInfo?.[file] || [];
+  const height = unit * relative, width = height * image.naturalWidth / image.naturalHeight;
+  ctx.save();
+  ctx.translate(x, y);
+  if (options.rotate) ctx.rotate(options.rotate);
+  ctx.scale(options.flip ? -1 : 1, 1);
+  if (options.alpha !== undefined) ctx.globalAlpha *= options.alpha;
+  ctx.drawImage(image, -width * anchor, -height, width, height);
+  ctx.restore();
+  return true;
 };
 
 // Médaillon biseauté (cadre doré, fond en dégradé) avec un portrait dedans.

@@ -112,6 +112,12 @@ Arcade.rooms.push({
       ctx.scale(scale * (Math.sign(turn) || 1) * Math.max(.18, Math.abs(turn)), scale);
       ctx.rotate(steering);
       circle(ctx, 0, 15, 56, 13, "#24345078");
+      // Kart dessiné (vu de dos) : celui de Sacha, ou celui de l'adversaire dans sa couleur.
+      const file = pilot === player ? "kart-sacha.png" : "kart-" + pilot.paint.slice(1) + ".png";
+      if (Arcade.drawSprite(ctx, file, 0, 24, 100, { alpha: flash ? .55 : 1 })) {
+        ctx.restore();
+        return;
+      }
       for (const side of [-1, 1]) {
         box(ctx, side * 33 - 9, -38, 18, 30, "#273042", 7);
         box(ctx, side * 43 - 12, -9, 24, 34, "#1c2639", 8);

@@ -8,6 +8,16 @@ Tant qu'une image manque, le jeu garde le personnage dessiné en code : rien ne 
 
 **Le plus important pour les animations** : toutes les images d'un même personnage doivent avoir la même taille de personnage, cadré de la même façon (pieds en bas de l'image). Joindre à chaque fois l'image de référence indiquée, puis la première image en pied.
 
+## À refaire (facultatif)
+
+Dans `sacha-repos.png` reçue, Sacha a des proportions réalistes (petite tête) alors que toutes ses autres poses sont en style « grosse tête ». En jeu, sa tête rapetisse quand il s'arrête. Pour corriger : joindre `01-sacha.png` **et** `sacha-course-1.png` à ce prompt.
+
+### sacha-repos.png (nouvelle version)
+
+```
+Use the attached portrait of Sacha as reference: same face, same dark purple cap with a golden star badge, lavender scarf, orange jacket, brown satchel strap, brass lantern. Sacha standing relaxed and confident, facing right, lantern held low in his right hand, slight smile. IMPORTANT: same body proportions as the attached running image of Sacha (big head, short chibi body, head about one third of his height), not realistic proportions. Late-1990s 32-bit era video game sprite illustration, same art style as the reference portrait: glossy cel shading, bold dark outlines, vibrant saturated colors, friendly for children aged 7 to 15. Full body, side view, the character fills about 85% of the image height and the feet touch the bottom edge of the image, centered, square image, transparent background (or plain solid #00FF00 green if transparency is not possible), no ground, no shadow, no text, no frame.
+```
+
 ## Sacha en pied (plateforme et duel)
 
 Référence à joindre : `assets/portraits/01-sacha.png`. Commence par sacha-repos.png, puis joins aussi cette image pour les suivantes : même taille, seule la pose change.
