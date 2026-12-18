@@ -8,10 +8,10 @@ const params = new URLSearchParams(location.search);
 const requestedRoom = params.get("salle");
 const fixedRoom = Arcade.rooms.find((room, index) => requestedRoom === room.id || requestedRoom === String(index + 1));
 const roomHelp = new Map([
-  ["course", "Cours vers la droite. Près du conduit turquoise, ↓ mène à une salle secrète. En kart, vise les étoiles dorées et évite les bananes, les bombes et les karts accidentés."],
-  ["chateau", "Depuis l’entrée, longe le mur gauche pour trouver la clé. La porte est au coin supérieur droit du plan. Face à une ombre, éclaire-la avec Espace."],
-  ["ville", "Relie l’atelier à la tour radio et le marché au quai en kart. Pollen te conseille pour le signal du poste."],
-  ["arene", "Maintiens la flèche du bas quand « PARE ! » apparaît. Relâche-la et utilise la lampe juste après le ruban."]
+  ["course", "Saute sur les monstres pour les écraser : les toucher de côté retire un cœur. Près du conduit vert, ↓ ouvre un passage secret. En kart, attrape les étoiles, évite bananes et bombes, Espace pour le turbo."],
+  ["chateau", "Depuis l’entrée, longe le mur de gauche pour trouver la clé. La porte violette est en haut à droite du plan. Quand le viseur devient jaune sur une ombre, appuie sur Espace."],
+  ["ville", "Suis les flèches jaunes. La bulle au-dessus des lieux dit ce que fait Espace. Le colis se livre en kart. Au poste, regarde les flèches puis refais-les."],
+  ["arene", "Quand le « ! » rouge apparaît, maintiens ↓ pour te protéger. Quand la princesse a des étoiles autour de la tête, frappe-la avec Espace."]
 ]);
 const keyMap = new Map([
   ["ArrowLeft", "left"], ["KeyA", "left"], ["KeyQ", "left"],
@@ -99,7 +99,7 @@ function showKeys(list = []) {
     row.className = "key-row";
     for (const key of keys.split(" ")) {
       const cap = document.createElement("kbd");
-      cap.textContent = key;
+      cap.textContent = Arcade.device === "pad" ? ({ Espace: "A", L: "X" })[key] ?? key : key;
       if (key.length > 1) cap.className = "wide";
       row.append(cap);
     }

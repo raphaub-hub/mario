@@ -4,14 +4,18 @@ Quatre jeux d’arcade pour quatre salles. Sacha traverse le royaume des Champig
 
 ## Jouer
 
-Ouvrir `index.html` dans Chromium ou un navigateur de bureau récent. Tous les fichiers du dossier doivent rester ensemble. Le jeu fonctionne depuis le disque, sans téléchargement, Wi-Fi, serveur ni installation JavaScript. Le son est coupé au départ.
+Ouvrir `index.html` dans Chromium ou un navigateur de bureau récent. Tous les fichiers du dossier doivent rester ensemble. Le jeu fonctionne depuis le disque, sans téléchargement, Wi-Fi, serveur ni installation JavaScript. Le son (bruitages et petites musiques, tous synthétisés par le navigateur) est activé : le bouton en haut à droite passe de « Son + musique » à « Bruitages seuls » puis « Son coupé », et le choix est retenu sur le poste. Les navigateurs ne jouent le son qu’après un premier appui sur une touche ; `kiosque.sh` lève cette limite.
+
+## Comment les jeux se lisent
+
+Chaque partie commence par un compte à rebours « 3, 2, 1, partez ! » qui rappelle l’objectif. Les touches utiles sont dessinées dans le briefing et apparaissent dans le jeu, au moment où elles servent (« ↓ Protège-toi ! », « Espace Éclaire-la ! », « Espace Prendre la batterie »…), puis s’effacent une fois le geste compris. Chaque événement important a son image, son texte court et son son : un coup reçu fige l’action un instant, fait reculer le personnage, affiche « AÏE ! » et retire un cœur ou des points de vie visibles ; une réussite affiche « PARÉ ! », « POF ! », « CLÉ TROUVÉE ! » ou « MISSION RÉUSSIE ! ».
 
 | Salle | Épreuve | But de l’équipe | Indice animateur |
 | --- | --- | --- | --- |
-| 1 | Circuit des comètes | Rejoindre la grille à pied, puis franchir l’arrivée en kart | Saute sur les plateformes pour prendre des pièces. Près du conduit turquoise, appuie sur ↓ pour ouvrir le passage secret. En piste, attrape les étoiles pour accélérer. Les bananes, les bombes et les carambolages ralentissent le kart. Espace déclenche le turbo. L (X sur Xbox, carré sur PlayStation) lance une carapace droit devant. Un concurrent touché ralentit brièvement. |
-| 2 | Château des ombres | Trouver la clé et ouvrir la porte violette dans un labyrinthe en vue subjective | Au départ, suivre le mur gauche. Après la clé, la sortie est au coin supérieur droit du plan. Vise les ombres et appuie sur Espace pour les dissiper. Les murs arrêtent le faisceau. |
-| 3 | Le bourg des lucioles | Rallumer la tour, faire une livraison à bord d’un véhicule, reproduire le signal du poste | Parler aux habitants avec Espace ou monter sur le toit-terrasse grâce à l’échelle. Les missions se font dans l’ordre choisi par le groupe. |
-| 4 | Duel contre la princesse | Gagner deux manches pour libérer Mica | Maintenir ↓ quand « PARE ! » apparaît, relâcher après le ruban puis riposter à la lampe avec Espace. |
+| 1 | Circuit des comètes | Rejoindre la grille à pied, puis franchir l’arrivée en kart | Saute sur les monstres pour les écraser : les toucher de côté retire un cœur (sans cœur, on repart du drapeau). Près du conduit vert, ↓ ouvre une salle secrète. En kart, attrape les étoiles, évite bananes et bombes. Espace déclenche le turbo, L (X sur Xbox, carré sur PlayStation) lance une carapace. |
+| 2 | Château des ombres | Trouver la clé et ouvrir la porte violette dans un labyrinthe en vue subjective | Au départ, suivre le mur gauche. Après la clé, la sortie est au coin supérieur droit du plan. Quand le viseur devient jaune sur une ombre, appuyer sur Espace. Une ombre qui touche retire un cœur ; sans cœur, retour à l’entrée. |
+| 3 | Le bourg des lucioles | Rallumer la tour, faire une livraison en kart, reproduire le signal du poste | Suivre les flèches jaunes. La bulle au-dessus de chaque lieu dit ce que fait Espace. Au poste, regarder les flèches s’allumer puis les refaire. |
+| 4 | Duel contre la princesse | Gagner deux manches pour libérer Mica | Quand le « ! » rouge apparaît, maintenir ↓. Quand la princesse a des étoiles autour de la tête, frapper avec Espace. |
 
 Clavier avec flèches et Espace, ou manette à disposition standard avec croix ou stick gauche, bouton principal A / Croix et Start pour la pause. Sur la manette, appuyer sur un bouton pour que le navigateur la détecte. En mode salle, le bouton principal lance et relance les parties. Un clavier ou une souris reste utile à l’animateur.
 
@@ -53,3 +57,16 @@ Le chrono de 12 minutes commence à la première partie de chaque salle. Il sert
 Chaque salle dispose d’un bouton **Animateur** pour activer le **mode découverte**, recommencer, relancer le chrono ou valider l’épreuve. Le mode découverte s’applique au prochain lancement ou redémarrage. Pour débloquer un groupe, donner l’indice à l’oral, le laisser essayer une fois, puis utiliser **Valider la salle** si le créneau se termine. Sur un poste dédié, **Équipe suivante** réinitialise la salle et le chrono. Le mode découverte reste disponible pour la prochaine équipe jusqu’à ce que l’animateur le décoche.
 
 Les indices de victoire affichés à l’écran servent de transition. L’animateur peut les faire lire à voix haute avant le déplacement.
+
+## Tests (facultatif, pour modifier le jeu)
+
+Le dossier `tests/` contient des vérifications automatiques. Elles ne servent pas à jouer et demandent Node.js.
+
+```bash
+cd tests
+npm install            # une seule fois, installe Playwright
+npm test               # règles de chaque jeu, sans navigateur (quelques secondes)
+node e2e/arena.mjs     # captures d’écran d’un duel dans tests/out/arena
+```
+
+Les scripts `tests/e2e/*.mjs` ouvrent le vrai jeu dans Chromium avec `?test` dans l’adresse, ce qui expose l’état interne dans `window.mica`.

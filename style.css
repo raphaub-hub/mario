@@ -51,7 +51,7 @@ h1, h2, p { margin: 0; }
 #game { display: block; width: 100%; }
 .hud { display: flex; justify-content: space-between; gap: 8px; position: absolute; inset: 12px 14px auto; pointer-events: none; font-weight: 850; font-size: clamp(.63rem, 2vw, 1rem); }
 .hud span { background: #111a2aee; border-radius: 6px; padding: 6px 9px; }
-.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #101727a8; padding: 8px; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #101727a8; padding: 8px; overflow: auto; }
 .panel { width: min(460px, 100%); background: #172136f5; border: 1px solid #75839b; border-radius: 13px; text-align: center; padding: clamp(8px, 3.1vw, 28px); }
 .panel h2 { font-size: clamp(1rem, 3.8vw, 2.35rem); line-height: 1.07; margin: 5px 0 8px; }
 .panel p:not(.eyebrow), .admin-panel p { color: var(--muted); line-height: 1.4; font-size: clamp(.72rem, 2vw, 1rem); }
