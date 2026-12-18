@@ -8,7 +8,7 @@ await t.eval(() => { const d = window.mica.game.debug; d.rival.hp = 1; d.rival.x
 await t.page.keyboard.press("Space");
 await t.page.waitForTimeout(500);
 await t.shot("1-round-won");
-await t.waitFor(() => window.mica.game.debug.rival.hp === 100 && window.mica.game.debug.score.round === 2);
+await t.waitFor(() => window.mica.game.debug.rival.hp === window.mica.game.debug.rival.max && window.mica.game.debug.score.round === 2);
 await t.page.waitForTimeout(300);
 await t.shot("2-round2");
 await t.eval(() => { const d = window.mica.game.debug; d.rival.hp = 1; d.rival.x = d.player.x + 120; d.rival.state = "dizzy"; d.rival.timer = 5; });
