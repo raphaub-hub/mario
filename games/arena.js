@@ -34,6 +34,7 @@ Arcade.rooms.push({
     // Écran d'ouverture façon jeu de combat d'arcade : les deux portraits face à face.
     const INTRO = 3;
     let intro = INTRO, slammed = false, cheer = 0;
+    const stars = Array.from({ length: 46 }, (_, i) => [(i * 211) % 960, (i * 97) % 230 + 6, i * 1.7]);
     // Public du palais : des habitants-champignons qui sautent à chaque beau coup.
     const crowd = Array.from({ length: 22 }, (_, i) => {
       const x = 40 + i * 41 + (i % 3) * 6;
@@ -447,10 +448,36 @@ Arcade.rooms.push({
     }
 
     function drawStage(ctx) {
-      ctx.save();
-      ctx.scale(1, 1.36);
-      Arcade.scenery.landscape(ctx);
-      ctx.restore();
+      // Duel de nuit dans la cour du palais : ciel violet, étoiles, lune, palais illuminé.
+      const sky = ctx.createLinearGradient(0, 0, 0, 340);
+      sky.addColorStop(0, "#120d36");
+      sky.addColorStop(.55, "#3a2272");
+      sky.addColorStop(1, "#c8587e");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 960, 500);
+      for (const [x, y, phase] of stars) {
+        const twinkle = .5 + .5 * Math.sin(elapsed * 2.5 + phase);
+        circle(ctx, x, y, 1.2 + twinkle, 1.2 + twinkle, "#fff6dc" + (twinkle > .5 ? "ee" : "88"));
+      }
+      circle(ctx, 800, 150, 60, 60, "#fff3c41a");
+      circle(ctx, 800, 150, 36, 36, "#fff6d8");
+      circle(ctx, 812, 142, 30, 30, "#f1e6c0");
+      circle(ctx, 790, 160, 6, 6, "#e2d4a8");
+      circle(ctx, 806, 138, 4, 4, "#e2d4a8");
+      // Silhouette du palais, fenêtres allumées
+      ctx.fillStyle = "#2a1b52";
+      ctx.fillRect(300, 190, 360, 140);
+      for (const [x, w, h] of [[300, 50, 190], [610, 50, 190], [455, 50, 230]]) {
+        ctx.fillRect(x, 330 - h, w, h);
+        polygon(ctx, [[x - 8, 330 - h], [x + w + 8, 330 - h], [x + w / 2, 330 - h - 46]], "#2a1b52");
+      }
+      for (let i = 0; i < 14; i++) {
+        const x = 318 + (i % 7) * 48, y = 214 + Math.floor(i / 7) * 46;
+        box(ctx, x, y, 14, 22, (i * 7) % 5 ? "#ffd27a" : "#ff9f5a", 6);
+      }
+      for (const [x, y, w, h] of [[-40, 330, 260, 90], [180, 336, 200, 70], [620, 334, 220, 80], [860, 330, 220, 100]]) {
+        circle(ctx, x, y, w, h, "#24194a");
+      }
       for (const person of crowd) {
         const hop = Math.abs(Math.sin(elapsed * (cheer ? 12 : 2.2) + person.phase)) * (cheer ? 12 : 2.5);
         const y = 306 - person.row * 12 - hop;
@@ -483,6 +510,10 @@ Arcade.rooms.push({
         box(ctx, x - 23, 92, 46, 27, "#d4936d", 5);
         box(ctx, x - 23, 92, 46, 8, "#85b461", 5);
         box(ctx, x - 20, 393, 40, 17, "#9b614d", 4);
+        const flicker = 1 + Math.sin(elapsed * 9 + x) * .08;
+        circle(ctx, x, 80, 30 * flicker, 30 * flicker, "#ffb85a2e");
+        box(ctx, x - 8, 70, 16, 20, "#ffd27a", 5);
+        box(ctx, x - 10, 66, 20, 6, "#6b3d2e", 3);
       }
       for (const x of [108, 854]) {
         Arcade.scenery.terrace(ctx, x, 369, 51);

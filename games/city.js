@@ -387,9 +387,9 @@ Arcade.rooms.push({
     let groundCache = null;
     function drawGround(ctx) {
       const lawn = ctx.createLinearGradient(0, 0, 960, 500);
-      lawn.addColorStop(0, "#a9e967");
-      lawn.addColorStop(.52, "#7dcc60");
-      lawn.addColorStop(1, "#62af62");
+      lawn.addColorStop(0, "#9bd86a");
+      lawn.addColorStop(.52, "#76c05e");
+      lawn.addColorStop(1, "#5aa65e");
       ctx.fillStyle = lawn;
       ctx.fillRect(0, 0, 960, 500);
       for (const [x, y, w, h] of [[15,88,102,60],[420,51,121,63],[939,97,135,90],[42,421,120,87],[416,464,139,72],[908,374,130,86]]) {

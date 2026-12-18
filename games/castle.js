@@ -323,8 +323,8 @@ Arcade.rooms.push({
         ctx.fillStyle = ceiling;
         ctx.fillRect(0, 0, 960, 250);
         const floor = ctx.createLinearGradient(0, 250, 0, 500);
-        floor.addColorStop(0, "#223b43");
-        floor.addColorStop(1, "#3a554d");
+        floor.addColorStop(0, "#2a2226");
+        floor.addColorStop(1, "#5a4a44");
         ctx.fillStyle = floor;
         ctx.fillRect(0, 250, 960, 250);
         const nearTorches = torches.filter(torch => Math.abs(torch.x - player.x) + Math.abs(torch.y - player.y) < 7);

@@ -213,9 +213,9 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
 
   function drawLandscape(ctx, camera) {
     const sky = ctx.createLinearGradient(0, 0, 0, 336);
-    sky.addColorStop(0, "#2073d6");
-    sky.addColorStop(.68, "#42c5ed");
-    sky.addColorStop(1, "#a3f1e5");
+    sky.addColorStop(0, "#2a6fd8");
+    sky.addColorStop(.68, "#6cc4f2");
+    sky.addColorStop(1, "#fff0c8");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 960, 500);
     // Soleil et ses rayons qui tournent doucement.
@@ -255,9 +255,9 @@ Arcade.createStartPath = function createStartPath(api, onFinish) {
     }
 
     for (const [worldX, width, height, crest, shade] of [
-      [75,146,153,"#8edbca","#52afaf"], [291,139,200,"#85d5bf","#46a69f"],
-      [586,171,234,"#a3e4ad","#55b987"], [849,151,206,"#91ddc1","#50b2a1"],
-      [1040,176,248,"#a6e5a5","#60c18c"], [1237,169,207,"#81d6bc","#52afaa"]
+      [75,146,153,"#b3c0f4","#7a8ad2"], [291,139,200,"#a8b7f0","#6c7dcb"],
+      [586,171,234,"#bcc6f6","#8090d6"], [849,151,206,"#aab8f0","#7083cd"],
+      [1040,176,248,"#b6c2f4","#7888d2"], [1237,169,207,"#a6b5ef","#6b7cca"]
     ]) {
       const x = worldX - camera * .33;
       const y = 393;

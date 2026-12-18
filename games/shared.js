@@ -61,9 +61,9 @@ Arcade.scenery = (() => {
 
   function landscape(ctx, distance = 0) {
     const sky = ctx.createLinearGradient(0, 0, 0, 211);
-    sky.addColorStop(0, "#2376d9");
-    sky.addColorStop(.63, "#37b6ed");
-    sky.addColorStop(1, "#8deaf0");
+    sky.addColorStop(0, "#1f5fc8");
+    sky.addColorStop(.6, "#4aa8ee");
+    sky.addColorStop(1, "#ffe2b0");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 960, 500);
 
@@ -88,11 +88,11 @@ Arcade.scenery = (() => {
 
     const shift = Math.sin(distance / 430) * 44;
     const hills = [
-      [49, 201, 111, 79, "#66d0ca", "#4eb4b6"],
-      [251, 204, 132, 105, "#75d9cf", "#4baeb0"],
-      [547, 211, 165, 126, "#8fdda6", "#50b78f"],
-      [811, 204, 139, 103, "#74d2ac", "#51b6a3"],
-      [996, 206, 145, 137, "#92e39d", "#55bd88"]
+      [49, 201, 111, 79, "#a9b6f0", "#6f7fcc"],
+      [251, 204, 132, 105, "#b4bff2", "#7584cf"],
+      [547, 211, 165, 126, "#9fb0ec", "#6676c6"],
+      [811, 204, 139, 103, "#b0bcf2", "#7383cf"],
+      [996, 206, 145, 137, "#a3b2ee", "#6a7ac8"]
     ];
     for (const [x, y, w, h, light, shade] of hills) {
       const tint = ctx.createLinearGradient(x - w * .5, y - h, x + w * .45, y + 24);
