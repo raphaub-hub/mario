@@ -124,8 +124,9 @@ function showKeys(list = []) {
 function start() {
   keyboard.clear();
   audio.unlock();
-  mode = "ready";
-  readyTime = READY;
+  // Une salle qui a sa propre ouverture (écran « VS » du duel) saute le 3-2-1.
+  mode = room.ownIntro ? "play" : "ready";
+  readyTime = room.ownIntro ? 0 : READY;
   lastCount = -1;
   confetti = [];
   if (!rotationEnd) rotationEnd = Date.now() + 12 * 60 * 1000;
@@ -144,6 +145,27 @@ function playMusic() {
   else audio.stopMusic();
 }
 
+// Transition d'entrée façon années 90 : des bandes diagonales qui s'ouvrent sur le jeu.
+function drawWipe(ctx, elapsed) {
+  const t = elapsed / .45;
+  if (t >= 1) return;
+  const ease = t * t * (3 - 2 * t);
+  ctx.save();
+  ctx.fillStyle = "#120d24";
+  const bands = 8, w = Arcade.width + Arcade.height;
+  for (let i = 0; i < bands; i++) {
+    const offset = (i % 2 ? 1 : -1) * ease * w;
+    const y = i * Arcade.height / bands;
+    ctx.beginPath();
+    ctx.moveTo(offset - 60, y);
+    ctx.lineTo(offset + Arcade.width + 60, y);
+    ctx.lineTo(offset + Arcade.width, y + Arcade.height / bands + 1);
+    ctx.lineTo(offset - 120, y + Arcade.height / bands + 1);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // « Prêt ? 3 2 1 Partez ! » dessiné par-dessus la première image du jeu.
 function drawCountdown(ctx) {
   const elapsed = READY - readyTime;
@@ -160,8 +182,9 @@ function drawCountdown(ctx) {
   ctx.save();
   ctx.translate(Arcade.width / 2, Arcade.height / 2);
   ctx.scale(scale, scale);
-  Arcade.outlined(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 110 : 88, count > 0 ? "#fff4dc" : "#ffd45e");
+  Arcade.shiny(ctx, count > 0 ? String(count) : "PARTEZ !", 0, 0, count > 0 ? 120 : 92, count > 0 ? ["#ff5d5d", "#ffb23f", "#7fe36a"][3 - count] : "#ffd23f", { shine: elapsed * 2 });
   ctx.restore();
+  drawWipe(ctx, elapsed);
   if (room.goal) {
     Arcade.box(ctx, 180, 322, 600, 60, "#141a33ee", 14);
     Arcade.outlined(ctx, room.goal, Arcade.width / 2, 352, 28, "#ffe9a8");

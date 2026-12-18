@@ -5,7 +5,7 @@ const t = await open({ out: "out/flows" });
 const mode = () => t.eval(() => window.mica.mode);
 
 // Pause pendant le compte à rebours : il reprend du début, sans démarrer la partie.
-await t.room(4);
+await t.room(3);
 await t.page.click("#primary");
 await t.page.waitForTimeout(400);
 assert.equal(await mode(), "ready");

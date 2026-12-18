@@ -47,6 +47,8 @@ export function makeRoom(id, options = {}) {
     lose: message => { events.lost = message; }
   };
   const game = room.create(api);
+  // Les écrans d'ouverture (« VS » du duel) sont passés, sauf si le test veut les voir.
+  if (!options.intro) game.debug?.skipIntro?.();
   const ctx = fakeContext();
   let held = new Set(), previous = new Set();
   function input() {

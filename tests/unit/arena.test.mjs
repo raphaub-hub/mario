@@ -90,3 +90,15 @@ test("marteler Espace ne suffit pas : la princesse finit par attaquer", () => {
   assert.ok(attacked, "elle a levé son ruban au moins une fois");
   assert.ok(d.events.sounds.includes("block"), "certains coups sont bloqués");
 });
+
+test("le duel s'ouvre sur l'écran VS, puis « MANCHE 1 » ; Espace l'abrège", () => {
+  const d = makeRoom("arene", { intro: true });
+  d.run(.5);
+  assert.ok(d.game.debug.intro > 0, "écran VS affiché");
+  assert.equal(d.game.debug.rival.state, "rest", "personne ne se bat pendant l'écran VS");
+  d.run(.7);
+  d.tap("action");
+  d.run(.5);
+  assert.equal(d.game.debug.intro, 0, "Espace abrège l'écran VS");
+  assert.ok(d.events.sounds.includes("go"));
+});

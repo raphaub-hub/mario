@@ -408,7 +408,7 @@ Arcade.createFx = function createFx() {
         ctx.translate(Arcade.width / 2, Arcade.height * .42);
         ctx.scale(pop, pop);
         ctx.rotate(Math.sin(clock * 3) * .02);
-        Arcade.outlined(ctx, banner.text, 0, 0, banner.size, banner.color);
+        Arcade.shiny(ctx, banner.text, 0, 0, banner.size, banner.color, { shine: clock });
         if (banner.sub) Arcade.outlined(ctx, banner.sub, 0, banner.size * .85, banner.size * .42, "#fff4dc");
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -493,4 +493,132 @@ Arcade.drawSacha = function drawSacha(ctx, x, y, options = {}) {
     if (pose === "attack" || pose === "guard") box(ctx, 3, -48 - lift, 7, 1.6, "#343049", 1);
   }
   ctx.restore();
+};
+
+// ——— Style « années 90 » : titres chromés et portraits ———
+
+// Mélange deux couleurs #rrggbb (t = 0 → a, t = 1 → b).
+Arcade.mix = function mix(a, b, t) {
+  const pa = parseInt(a.slice(1, 7), 16), pb = parseInt(b.slice(1, 7), 16);
+  const channel = shift => Math.round(((pa >> shift) & 255) * (1 - t) + ((pb >> shift) & 255) * t);
+  return "#" + ((1 << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0)).toString(16).slice(1);
+};
+
+// Titre brillant façon boîte de jeu des années 90 : lettres grasses penchées, double contour,
+// dégradé « chrome » coupé par une ligne d'horizon, reflet qui passe, ombre portée.
+Arcade.shiny = function shiny(ctx, value, x, y, size, color = "#ffd23f", options = {}) {
+  const { align = "center", shine = performance.now() / 1000, outline = "#1d1830" } = options;
+  ctx.save();
+  ctx.font = "italic 900 " + size + "px system-ui, sans-serif";
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  const width = ctx.measureText(value).width;
+  const left = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
+  // Ombre portée
+  ctx.fillStyle = outline + "99";
+  ctx.strokeStyle = outline + "99";
+  ctx.lineWidth = size * .32;
+  ctx.strokeText(value, x + size * .06, y + size * .09);
+  // Contour sombre épais puis liseré clair
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = size * .3;
+  ctx.strokeText(value, x, y);
+  ctx.strokeStyle = Arcade.mix(color, "#ffffff", .55);
+  ctx.lineWidth = size * .1;
+  ctx.strokeText(value, x, y);
+  // Remplissage chromé
+  const top = y - size * .5, bottom = y + size * .45;
+  const fill = ctx.createLinearGradient(0, top, 0, bottom);
+  fill.addColorStop(0, Arcade.mix(color, "#ffffff", .85));
+  fill.addColorStop(.42, Arcade.mix(color, "#ffffff", .25));
+  fill.addColorStop(.5, Arcade.mix(color, "#000000", .35));
+  fill.addColorStop(.56, color);
+  fill.addColorStop(1, Arcade.mix(color, "#ffffff", .45));
+  ctx.fillStyle = fill;
+  ctx.fillText(value, x, y);
+  // Reflet qui balaie le titre
+  const sweep = ((shine * .6) % 1.6) - .3;
+  const sx = left + sweep * width;
+  const band = ctx.createLinearGradient(sx - size * .8, top, sx + size * .8, bottom);
+  band.addColorStop(0, "#ffffff00");
+  band.addColorStop(.5, "#ffffffb0");
+  band.addColorStop(1, "#ffffff00");
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = band;
+  ctx.fillText(value, x, y);
+  ctx.restore();
+  return width;
+};
+
+// Portraits : images fournies dans assets/portraits/ si elles existent, sinon dessin de secours.
+Arcade.portraits = {};
+Arcade.portraitImage = function portraitImage(file) {
+  if (typeof Image === "undefined" || !Arcade.portraitFiles?.includes(file)) return null;
+  if (!(file in Arcade.portraits)) {
+    const image = new Image();
+    Arcade.portraits[file] = image;
+    image.onerror = () => { Arcade.portraits[file] = null; };
+    image.src = "assets/portraits/" + file;
+  }
+  const image = Arcade.portraits[file];
+  return image && image.complete && image.naturalWidth ? image : null;
+};
+
+// Médaillon biseauté (cadre doré, fond en dégradé) avec un portrait dedans.
+// fallback(ctx, size) dessine le personnage centré en (0, 0) quand l'image manque.
+Arcade.portrait = function portrait(ctx, file, x, y, size, options = {}) {
+  const { color = "#7a5cc0", flip = false, fallback, frame = "#ffd23f", shape = "round" } = options;
+  const r = size / 2;
+  const path = () => {
+    ctx.beginPath();
+    if (shape === "round") ctx.arc(x, y, r, 0, Math.PI * 2);
+    else ctx.roundRect(x - r, y - r, size, size, size * .14);
+  };
+  ctx.save();
+  path();
+  ctx.fillStyle = "#00000055";
+  ctx.translate(size * .03, size * .05);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  path();
+  ctx.clip();
+  const back = ctx.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r * 1.2);
+  back.addColorStop(0, Arcade.mix(color, "#ffffff", .45));
+  back.addColorStop(.6, color);
+  back.addColorStop(1, Arcade.mix(color, "#000000", .55));
+  ctx.fillStyle = back;
+  ctx.fillRect(x - r, y - r, size, size);
+  const image = Arcade.portraitImage(file);
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  if (image) ctx.drawImage(image, -r, -r, size, size);
+  else if (fallback) fallback(ctx, size);
+  ctx.restore();
+  // Cadre doré en relief
+  ctx.save();
+  path();
+  const rim = ctx.createLinearGradient(x, y - r, x, y + r);
+  rim.addColorStop(0, Arcade.mix(frame, "#ffffff", .6));
+  rim.addColorStop(.5, frame);
+  rim.addColorStop(1, Arcade.mix(frame, "#000000", .45));
+  ctx.lineWidth = Math.max(4, size * .06);
+  ctx.strokeStyle = "#1d1830";
+  ctx.stroke();
+  ctx.lineWidth = Math.max(2.5, size * .035);
+  ctx.strokeStyle = rim;
+  ctx.stroke();
+  ctx.restore();
+};
+
+// Sacha en buste (secours quand 01-sacha.png manque) : le personnage du jeu, agrandi et cadré.
+Arcade.sachaBust = function sachaBust(pose = "idle") {
+  return (ctx, size) => {
+    const k = size / 72;
+    ctx.save();
+    ctx.translate(-k, -size * .08 + 45 * k);
+    Arcade.drawSacha(ctx, 0, 0, { pose, scale: k, lamp: true });
+    ctx.restore();
+  };
 };

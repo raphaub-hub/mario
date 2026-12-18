@@ -8,6 +8,7 @@ Arcade.rooms.push({
   controls: "← → Se déplacer · ↑ Sauter · ↓ Se protéger · Espace Frapper avec la lampe",
   success: "La bulle a éclaté. Sacha et Mica sont réunis !",
   music: "arene",
+  ownIntro: true,
   create(api) {
     const { box, circle, polygon, clamp, outlined } = Arcade;
     const floor = 410, maxHealth = 100;
@@ -30,6 +31,14 @@ Arcade.rooms.push({
     };
     const spacing = 96;            // distance minimale entre les deux combattants
     let won = 0, lost = 0, round = 1, elapsed = 0, between = 0, ending = 0, outcome = "";
+    // Écran d'ouverture façon jeu de combat d'arcade : les deux portraits face à face.
+    const INTRO = 3;
+    let intro = INTRO, slammed = false, cheer = 0;
+    // Public du palais : des habitants-champignons qui sautent à chaque beau coup.
+    const crowd = Array.from({ length: 22 }, (_, i) => {
+      const x = 40 + i * 41 + (i % 3) * 6;
+      return { x, phase: i * 1.7, color: ["#c479a6", "#e39773", "#8fc7e8", "#b9a2e6", "#f2c46b", "#9fd88a"][i % 6], row: i % 2 };
+    }).filter(person => person.x < 380 || person.x > 580);
     const lessons = { guard: 0, hit: 0, blocked: 0, far: 0 };
     let player, rival;
 
@@ -88,6 +97,7 @@ Arcade.rooms.push({
       fx.ring(contactX, contactY, { color: "#ffe680", radius: dizzy ? 110 : 80, width: 8 });
       fx.popup(rival.x, floor - 190, (dizzy ? "SUPER ! -" : "-") + amount, { key: "elyre", color: "#ffd45e", size: dizzy ? 42 : 34 });
       api.sound("hit");
+      cheer = dizzy ? 1.2 : .7;
     }
 
     function updatePlayer(dt, input) {
@@ -206,13 +216,14 @@ Arcade.rooms.push({
         fx.hitstop(.3);
         fx.burst(rival.x, floor - 90, { count: 30, colors: ["#ffd45e", "#ff9fbb", "#ffffff"], speed: 380, shape: "star", size: 8 });
         api.sound("round");
+        cheer = 2.4;
         if (won >= 2) {
-          ending = 1.8;
+          ending = 2.2;
           outcome = "win";
-          fx.banner("VICTOIRE !", { life: 1.8, size: 72 });
+          fx.banner("K.O. !", { sub: "VICTOIRE !", life: 2.1, size: 120, color: "#ffd23f" });
         } else {
           between = 2.4;
-          fx.banner("MANCHE GAGNÉE !", { life: 1.6, size: 58 });
+          fx.banner("K.O. !", { sub: "Manche gagnée !", life: 1.8, size: 120, color: "#ffd23f" });
         }
       } else if (player.hp <= 0) {
         lost += 1;
@@ -362,11 +373,101 @@ Arcade.rooms.push({
       }
     }
 
+    // Élyre en buste (secours quand 05-elyre.png manque) : le personnage du duel, cadré sur le haut.
+    function elyreBust(ctx, size) {
+      const saved = rival;
+      rival = { ...rival, x: 0, facing: -1, state: "rest", hurt: 0, stride: 0 };
+      const k = size / 150;
+      ctx.save();
+      ctx.scale(k, k);
+      ctx.translate(0, -floor + 105);
+      drawElyre(ctx);
+      ctx.restore();
+      rival = saved;
+    }
+
+    function drawIntro(ctx) {
+      const t = INTRO - intro;
+      const fade = intro < .35 ? intro / .35 : 1;
+      const ease = v => { const c = Math.min(1, Math.max(0, v)); return 1 + 2.7 * Math.pow(c - 1, 3) + 1.7 * Math.pow(c - 1, 2); };
+      const slide = ease((t - .15) / .55);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      // Fond coupé en diagonale : orange pour Sacha, violet pour Élyre, rayons de vitesse.
+      const left = ctx.createLinearGradient(0, 0, 480, 500);
+      left.addColorStop(0, "#ffb347");
+      left.addColorStop(1, "#d9531e");
+      ctx.fillStyle = left;
+      ctx.fillRect(0, 0, 960, 500);
+      const right = ctx.createLinearGradient(960, 0, 480, 500);
+      right.addColorStop(0, "#e27ad8");
+      right.addColorStop(1, "#5b2c9e");
+      ctx.fillStyle = right;
+      ctx.beginPath();
+      ctx.moveTo(560, 0); ctx.lineTo(960, 0); ctx.lineTo(960, 500); ctx.lineTo(400, 500);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff22";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * Math.PI * 2 + t * .4, r1 = 90 + (t * 600 + i * 70) % 420;
+        ctx.beginPath();
+        ctx.moveTo(480 + Math.cos(a) * r1, 250 + Math.sin(a) * r1);
+        ctx.lineTo(480 + Math.cos(a) * (r1 + 60), 250 + Math.sin(a) * (r1 + 60));
+        ctx.stroke();
+      }
+      // Éclair le long de la diagonale
+      ctx.strokeStyle = "#fff6c8";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i++) {
+        const k = i / 10, jitter = i % 2 ? 14 : -14;
+        ctx.lineTo(560 - k * 160 + (i && i < 10 ? jitter * Math.sin(t * 30 + i) : 0), k * 500);
+      }
+      ctx.stroke();
+      const sx = -220 + slide * 470, ex = 1180 - slide * 470;
+      Arcade.portrait(ctx, "01-sacha.png", sx, 215, 250, { color: "#ff8a3d", fallback: Arcade.sachaBust("idle") });
+      Arcade.portrait(ctx, "05-elyre.png", ex, 215, 250, { color: "#9a5ad8", frame: "#ff9fd8", fallback: elyreBust });
+      if (t > .5) {
+        Arcade.shiny(ctx, "SACHA", sx, 380, 44, "#ffd23f", { shine: t });
+        Arcade.shiny(ctx, "ÉLYRE", ex, 380, 44, "#ff8fd0", { shine: t });
+      }
+      if (t > .7) {
+        const pop = Math.max(1, 2.2 - (t - .7) * 8);
+        ctx.save();
+        ctx.translate(480, 222);
+        ctx.scale(pop, pop);
+        Arcade.shiny(ctx, "VS", 0, 0, 110, "#ff4a3d", { shine: t });
+        ctx.restore();
+      }
+      if (t > 1) {
+        box(ctx, 250, 432, 460, 46, "#1b1d36dd", 14);
+        outlined(ctx, "Gagne deux manches !", 480, 455, 24, "#fff4dc", "#1b1d36");
+      }
+      ctx.restore();
+    }
+
     function drawStage(ctx) {
       ctx.save();
       ctx.scale(1, 1.36);
       Arcade.scenery.landscape(ctx);
       ctx.restore();
+      for (const person of crowd) {
+        const hop = Math.abs(Math.sin(elapsed * (cheer ? 12 : 2.2) + person.phase)) * (cheer ? 12 : 2.5);
+        const y = 306 - person.row * 12 - hop;
+        if (cheer) {
+          ctx.strokeStyle = "#ffdeb1";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(person.x - 9, y + 4); ctx.lineTo(person.x - 15, y - 12);
+          ctx.moveTo(person.x + 9, y + 4); ctx.lineTo(person.x + 15, y - 12);
+          ctx.stroke();
+        }
+        circle(ctx, person.x, y + 2, 11, 12, "#ffdeb1");
+        circle(ctx, person.x + 3, y + 2, 1.6, 2, "#3d2c49");
+        polygon(ctx, [[person.x - 17, y - 3], [person.x - 10, y - 19], [person.x, y - 23], [person.x + 10, y - 19], [person.x + 17, y - 3]], person.color);
+        circle(ctx, person.x - 5, y - 13, 2.5, 2.5, "#ffffff88");
+      }
       box(ctx, 0, 337, 960, 73, "#bc7953", 0);
       for (let row = 0; row < 3; row++) {
         for (let x = -17 + row % 2 * 20; x < 960; x += 40) {
@@ -448,19 +549,31 @@ Arcade.rooms.push({
     }
 
     function drawBars(ctx) {
+      // Barres de vie façon borne d'arcade : cadre en relief, jauge brillante,
+      // traînée rouge des dégâts, et la jauge vire au rouge quand il reste peu de vie.
       const bar = (x, name, fighter, color, wins, right) => {
-        box(ctx, x, 14, 400, 62, "#1b1d36e6", 14);
-        outlined(ctx, name, right ? x + 386 : x + 14, 33, 20, "#fff4dc", "#1b1d36", right ? "right" : "left");
-        const bx = x + 14, by = 48, bw = 372, bh = 18;
-        box(ctx, bx, by, bw, bh, "#3b3552", 6);
+        const frame = ctx.createLinearGradient(0, 14, 0, 76);
+        frame.addColorStop(0, "#3a3466");
+        frame.addColorStop(1, "#14122a");
+        box(ctx, x, 14, 400, 62, "#0b0a18", 14);
+        box(ctx, x + 2, 16, 396, 58, frame, 13);
+        Arcade.shiny(ctx, name, right ? x + 384 : x + 16, 33, 22, right ? "#ff8fd0" : "#ffd23f", { align: right ? "right" : "left", shine: elapsed + (right ? .8 : 0) });
+        const bx = x + 14, by = 47, bw = 372, bh = 20;
+        box(ctx, bx - 3, by - 3, bw + 6, bh + 6, "#0b0a18", 8);
+        box(ctx, bx, by, bw, bh, "#2a2440", 6);
         const ghost = bw * fighter.shown / maxHealth, fill = bw * fighter.hp / maxHealth;
-        const low = fighter.hp > 0 && fighter.hp <= 30 && Math.floor(elapsed * 6) % 2 === 0;
-        if (right) {
-          box(ctx, bx + bw - ghost, by, ghost, bh, "#ffffff", 6);
-          box(ctx, bx + bw - fill, by, fill, bh, low ? "#ff6b6b" : color, 6);
-        } else {
-          box(ctx, bx, by, ghost, bh, "#ffffff", 6);
-          box(ctx, bx, by, fill, bh, low ? "#ff6b6b" : color, 6);
+        const low = fighter.hp > 0 && fighter.hp <= 30;
+        const blink = low && Math.floor(elapsed * 6) % 2 === 0;
+        const base = low ? "#ff4a3d" : color;
+        const gauge = ctx.createLinearGradient(0, by, 0, by + bh);
+        gauge.addColorStop(0, Arcade.mix(base, "#ffffff", blink ? .7 : .55));
+        gauge.addColorStop(.45, base);
+        gauge.addColorStop(1, Arcade.mix(base, "#000000", .3));
+        const gx = right ? bx + bw - fill : bx, tx = right ? bx + bw - ghost : bx;
+        if (ghost > 0) box(ctx, tx, by, ghost, bh, "#e0263e", 6);
+        if (fill > 0) {
+          box(ctx, gx, by, fill, bh, gauge, 6);
+          box(ctx, gx + 4, by + 3, Math.max(0, fill - 8), 4, "#ffffff66", 2);
         }
         for (let i = 0; i < 2; i++) {
           const px = right ? x + 250 - i * 26 : x + 150 + i * 26;
@@ -469,8 +582,13 @@ Arcade.rooms.push({
       };
       bar(16, "SACHA", player, "#ffc35e", won, false);
       bar(544, "ÉLYRE", rival, "#f38fc6", lost, true);
-      box(ctx, 430, 22, 100, 38, "#1b1d36e6", 10);
-      outlined(ctx, "Manche " + Math.min(3, round), 480, 41, 17, "#ffe9a8", "#1b1d36");
+      circle(ctx, 480, 44, 40, 40, "#0b0a18");
+      const medal = ctx.createRadialGradient(470, 30, 4, 480, 44, 38);
+      medal.addColorStop(0, "#5a4f9a");
+      medal.addColorStop(1, "#1b1636");
+      circle(ctx, 480, 44, 36, 36, medal);
+      outlined(ctx, "MANCHE", 480, 30, 12, "#fff4dc", "#1b1d36");
+      Arcade.shiny(ctx, String(Math.min(3, round)), 480, 54, 34, "#7fe3ff", { shine: elapsed });
     }
 
     function drawHints(ctx) {
@@ -494,6 +612,24 @@ Arcade.rooms.push({
       update(dt, input) {
         if (fx.step(dt)) return;
         elapsed += dt;
+        cheer = Math.max(0, cheer - dt);
+        if (intro > 0) {
+          const before = intro;
+          intro -= dt;
+          if (input.pressed("action") && INTRO - intro > 1) intro = Math.min(intro, .3);
+          if (!slammed && INTRO - intro > .7) {
+            slammed = true;
+            api.sound("boom");
+            fx.shake(10, .3);
+          }
+          if (before > 0 && intro <= 0) {
+            intro = 0;
+            rival.timer = 2;
+            api.sound("go");
+            fx.banner("MANCHE 1", { sub: "En garde !", life: 1.5, size: 64 });
+          }
+          return;
+        }
         for (const fighter of [player, rival]) fighter.shown = Math.max(fighter.hp, fighter.shown - dt * 45);
         if (ending) {
           ending -= dt;
@@ -530,8 +666,9 @@ Arcade.rooms.push({
         fx.end(ctx);
         drawBars(ctx);
         fx.drawScreen(ctx);
+        if (intro > 0) drawIntro(ctx);
       },
-      debug: { get player() { return player; }, get rival() { return rival; }, get score() { return { won, lost, round }; }, fx, tune }
+      debug: { skipIntro() { intro = 0; rival.timer = 1.2; }, get intro() { return intro; }, get player() { return player; }, get rival() { return rival; }, get score() { return { won, lost, round }; }, fx, tune }
     };
   }
 });
