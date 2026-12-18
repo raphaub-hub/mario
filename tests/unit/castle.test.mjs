@@ -68,3 +68,22 @@ test("la porte refuse sans clé", () => {
   d.run(2);
   assert.ok(!d.events.won);
 });
+
+test("le tuyau est un vrai passage secret, sans aller-retour involontaire", () => {
+  const d = makeRoom("chateau");
+  const { player, pipes, ghosts } = d.game.debug;
+  d.run(1 / 60);
+  for (const ghost of ghosts) { ghost.x = 1.5; ghost.y = 1.5; ghost.dispersed = true; }
+  Object.assign(player, { x: 10.5, y: 13.5, angle: 0 });
+  d.hold("up").until(() => d.events.sounds.includes("pipe"), 2);
+  d.release();
+  assert.ok(d.events.sounds.includes("pipe"), "son du tuyau");
+  assert.ok(Math.hypot(player.x - pipes[1].x, player.y - pipes[1].y) < 1, "ressort par l'autre tuyau");
+  d.run(1);
+  assert.ok(Math.hypot(player.x - pipes[1].x, player.y - pipes[1].y) < 1, "ne repart pas tout seul");
+  // Reculer dans le tuyau d'arrivée ramène de l'autre côté.
+  d.hold("up").run(.3).release();
+  d.hold("down").until(() => d.events.sounds.filter(n => n === "pipe").length === 2, 2);
+  d.release();
+  assert.ok(Math.hypot(player.x - pipes[0].x, player.y - pipes[0].y) < 1, "le passage marche dans les deux sens");
+});

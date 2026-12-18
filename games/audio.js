@@ -135,6 +135,8 @@ Arcade.audio = (() => {
       tone({ wave: "square", freq: 350, to: 55, dur: .6, vol: .04, vibrato: 9 });
     },
     door: () => { tone({ wave: "square", freq: 110, dur: .12, vol: .08 }); noise({ dur: .1, vol: .1, freq: 500 }); },
+    // Descente dans un tuyau : trois glissandos vers le grave.
+    pipe: () => { for (let i = 0; i < 3; i++) tone({ freq: 660 - i * 120, to: 220 - i * 40, at: i * .11, dur: .1, vol: .06 }); },
     pickup: () => { tone({ freq: 523, dur: .07, vol: .06 }); tone({ freq: 784, at: .07, dur: .12, vol: .06 }); },
     talk: () => { tone({ freq: 620, dur: .04, vol: .04 }); tone({ freq: 740, at: .06, dur: .04, vol: .04 }); },
     vroom: () => tone({ wave: "sawtooth", freq: 90, to: 180, dur: .3, vol: .05 }),

@@ -49,11 +49,17 @@ Arcade.rooms.push({
       { x: 5.7, y: 1.2, type: "fungus" },
       { x: 9.3, y: 5.26, type: "fungus" },
       { x: 11.28, y: 2.4, type: "fungus" },
-      { x: 9.35, y: 11.26, type: "fungus" },
-      { x: 2.24, y: 1.77, type: "conduit" },
-      { x: 3.78, y: 5.22, type: "conduit" },
-      { x: 10.77, y: 5.74, type: "conduit" }
+      { x: 9.35, y: 11.26, type: "fungus" }
     ];
+    // Passage secret : deux tuyaux au fond de deux culs-de-sac voisins, reliés sous le mur.
+    // On marche dedans et on ressort par l'autre (raccourci entre la clé et la porte).
+    const pipes = [
+      { x: 11.5, y: 13.5, type: "conduit", exit: { x: 10.9, y: 13.5, angle: Math.PI } },
+      { x: 13.5, y: 13.5, type: "conduit", exit: { x: 13.5, y: 12.9, angle: -Math.PI / 2 } }
+    ];
+    pipes[0].to = pipes[1];
+    pipes[1].to = pipes[0];
+    let pipeArmed = true, pipeTold = false;
     let gotKey = false, hint = "", hintTime = 0, lamp = 0, cooldown = 0, time = 0, safety = 0;
     const fx = Arcade.createFx();
     const maxHearts = api.easy ? 5 : 3;
@@ -199,6 +205,21 @@ Arcade.rooms.push({
         if (blocked && !bump) bump = .25;
         wallTime = blocked ? wallTime + dt : 0;
         if (wallTime > 1 && hintTime <= 0) message("Un mur ! Tourne avec ← ou →");
+        const nearPipe = pipes.find(pipe => distance(pipe, player) < .45);
+        if (nearPipe && pipeArmed) {
+          const exit = nearPipe.to.exit;
+          Object.assign(player, { x: exit.x, y: exit.y, angle: exit.angle });
+          pipeArmed = false;
+          api.sound("pipe");
+          hintTime = 0;
+          fx.flash("#7fe36a", .35);
+          fx.banner("PASSAGE SECRET !", { life: 1.2, size: 44, color: "#b6ff8a" });
+          for (const pipe of pipes) seen.add(Math.floor(pipe.x) + ":" + Math.floor(pipe.y));
+        } else if (!pipes.some(pipe => distance(pipe, player) < .7)) pipeArmed = true;
+        if (!pipeTold && pipes.some(pipe => distance(pipe, player) < 2.6 && inSight(pipe))) {
+          pipeTold = true;
+          message("Un tuyau ! Marche dedans pour passer de l’autre côté");
+        }
         // La mini-carte dévoile les couloirs que Sacha voit devant lui, pas seulement ceux où il marche.
         for (let i = -4; i <= 4; i++) {
           const angle = player.angle + i * .16;
@@ -281,7 +302,7 @@ Arcade.rooms.push({
       hud() {
         return [];
       },
-      debug: { player, ghosts, key, door, get hearts() { return hearts; }, get gotKey() { return gotKey; }, get lamp() { return lamp; }, get cooldown() { return cooldown; }, get fade() { return fade; }, get aimed() { return aimed; } },
+      debug: { player, ghosts, key, door, pipes, get hearts() { return hearts; }, get gotKey() { return gotKey; }, get lamp() { return lamp; }, get cooldown() { return cooldown; }, get fade() { return fade; }, get aimed() { return aimed; } },
       draw(ctx, preview = false) {
         fx.begin(ctx);
         // Plafond de pierre : on est sous terre, pas de ciel.
@@ -346,7 +367,7 @@ Arcade.rooms.push({
             ctx.fillRect(screenX, 250 - wallHeight * .06, rayWidth, wallHeight * .12);
           }
         }
-        const items = [...ghosts.filter(ghost => !ghost.dispersed || ghost.fade > 0), ...fungi];
+        const items = [...ghosts.filter(ghost => !ghost.dispersed || ghost.fade > 0), ...fungi, ...pipes];
         if (!gotKey) items.push(key);
         for (const item of items.sort((a, b) => distance(b, player) - distance(a, player))) {
           const angle = Math.atan2(item.y - player.y, item.x - player.x) - player.angle;
@@ -363,7 +384,11 @@ Arcade.rooms.push({
           }
           ctx.clip();
           if (item.type === "conduit") {
-            Arcade.scenery.conduit(ctx, cx, 250 + size * .85, size * .19);
+            // Posé exactement sur le sol (même projection que le bas des murs : 190 / distance).
+            const floorY = 250 + 190 / depth;
+            const pipeSize = Math.min(110, 190 / depth * .5);
+            circle(ctx, cx, floorY - pipeSize * .6, pipeSize * 1.1, pipeSize * .9, "#9dff7a" + (pipeArmed ? "26" : "10"));
+            Arcade.scenery.conduit(ctx, cx, floorY, pipeSize);
           } else if (item.type === "fungus") {
             const base = 250 + size * .85;
             circle(ctx, cx, base - size * .26, size * .52, size * .43, "#8de1c62b");
@@ -605,6 +630,9 @@ Arcade.rooms.push({
         if (value === "#" || (!api.easy && !seen.has(x + ":" + y))) return;
         box(ctx, mx + x * s, my + y * s, s - 1, s - 1, value === "K" && !gotKey ? "#ffd16f" : value === "D" ? "#bf99ec" : "#566783", 1);
       }));
+      for (const pipe of pipes) {
+        if (api.easy || seen.has(Math.floor(pipe.x) + ":" + Math.floor(pipe.y))) circle(ctx, mx + pipe.x * s, my + pipe.y * s, 3.5, 3.5, "#7fe36a");
+      }
       const pulse = gotKey ? 3.5 + Math.sin(time * 6) * 1.5 : 3.5;
       circle(ctx, mx + door.x * s, my + door.y * s, pulse, pulse, "#d9b8ff");
       for (const ghost of ghosts) {
