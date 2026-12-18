@@ -90,4 +90,9 @@ body.big main { width: calc(100% - 24px); max-width: none; }
 body.big .topbar { padding: 8px 0; }
 body.big .room-heading { padding: 6px 0; }
 body.big .room-heading h1 { font-size: clamp(1.2rem, 2.4vw, 2rem); }
-body.big #station { max-width: none; width: min(100%, calc((100svh - 150px) * 1.92)); }
+body.big #station { max-width: none; width: min(100%, calc((100svh - 195px) * 1.92)); }
+body.big .panel { width: min(46vw, 100%); }
+body.big .panel h2 { font-size: clamp(1.4rem, 3vw, 3.2rem); }
+body.big .panel p:not(.eyebrow) { font-size: clamp(.9rem, 1.35vw, 1.5rem); }
+body.big .key-row { font-size: clamp(.9rem, 1.3vw, 1.4rem); }
+body.big .panel button { font-size: clamp(.9rem, 1.25vw, 1.35rem); }

@@ -238,7 +238,7 @@ Arcade.keycap = function keycap(ctx, x, y, action, options = {}) {
 
 // Bulle de consigne : une touche + quelques mots, au-dessus d'un point.
 Arcade.prompt = function prompt(ctx, x, y, action, words, options = {}) {
-  const { pulse = 0, color = "#fff4dc", size = 22 } = options;
+  const { pulse = 0, color = "#fff4dc", size = 22, below = false } = options;
   ctx.font = "900 " + size + "px system-ui, sans-serif";
   const textWidth = words ? ctx.measureText(words).width : 0;
   const keyWidth = action ? (Arcade.keyName(action).length > 1 ? size * (.62 * Arcade.keyName(action).length + .8) : size * 1.45) : 0;
@@ -255,7 +255,8 @@ Arcade.prompt = function prompt(ctx, x, y, action, words, options = {}) {
   ctx.scale(scale, scale);
   Arcade.box(ctx, -w / 2, -h / 2, w, h, "#1b1d36e8", 12);
   const tip = Math.min(Math.max(tail - x, -w / 2 + 16), w / 2 - 16);
-  Arcade.polygon(ctx, [[tip - 9, h / 2 - 1], [tip + 9, h / 2 - 1], [tip, h / 2 + 10]], "#1b1d36e8");
+  if (below) Arcade.polygon(ctx, [[tip - 9, -h / 2 + 1], [tip + 9, -h / 2 + 1], [tip, -h / 2 - 10]], "#1b1d36e8");
+  else Arcade.polygon(ctx, [[tip - 9, h / 2 - 1], [tip + 9, h / 2 - 1], [tip, h / 2 + 10]], "#1b1d36e8");
   let cursor = -w / 2 + 14;
   if (action) {
     Arcade.keycap(ctx, cursor + keyWidth / 2, -size * .14, action, { size, pressed: Math.sin(pulse * 6) > .6 });

@@ -398,7 +398,7 @@ Arcade.rooms.push({
           }
         }
         const rank = currentRank();
-        if (!finished && rank < lastRank && rankCooldown <= 0) {
+        if (!finished && rank < lastRank) {
           const kart = project(lane, distance + 17);
           fx.popup(kart.x + 90, kart.y - 70, "Dépassé ! " + ordinal(rank), { key: "kart", color: "#9ff0b0", size: 24, life: .9 });
           api.sound("blip");

@@ -42,7 +42,7 @@ Arcade.rooms.push({
     const tones = { left: 523, up: 659, right: 784, down: 440 };
     const completion = new Set();
     let onRoof = false, car = null, battery = false, packageHeld = false, delivery = 0, lastTick = 0;
-    let message = "", timeLeft = 0, time = 0;
+    let message = "", timeLeft = 0, time = 0, still = 0;
     let signal = null;   // { phase: "show" | "input" | "fail", t, index }
 
     function near(range, items) {
@@ -81,7 +81,7 @@ Arcade.rooms.push({
         resident.talk = 4.5;
         api.sound("talk");
       } };
-      if (!car && distance(player, ladder) < 28) return { label: "Monter sur le toit", x: ladder.x, y: ladder.y - 26, run() {
+      if (!car && distance(player, ladder) < 18) return { label: "Monter sur le toit", x: ladder.x, y: ladder.y - 26, run() {
         onRoof = true;
         Object.assign(player, { x: 384, y: 163 });
         say("Du toit, on voit tout le bourg !");
@@ -90,6 +90,7 @@ Arcade.rooms.push({
         const at = { x: site.x, y: site.y - 36 };
         if (site.id === "atelier" && !completion.has("radio") && !battery) return { ...at, label: "Prendre la batterie", run() {
           battery = true;
+          timeLeft = 0;
           api.sound("pickup");
           fx.popup(player.x, player.y - 40, "Batterie !", { color: "#ffd45e", size: 26 });
         } };
@@ -102,7 +103,7 @@ Arcade.rooms.push({
           lastTick = Math.ceil(delivery);
           api.sound("pickup");
           fx.popup(player.x, player.y - 40, "Colis !", { color: "#ff9fbb", size: 26 });
-          say("Vite ! Monte dans un kart et livre le colis au quai.");
+          say(car ? "Vite ! Livre le colis au quai." : "Vite ! Monte dans un kart et livre le colis au quai.");
         } };
         if (site.id === "quai" && packageHeld) return car
           ? { ...at, label: "Livrer le colis", run() { packageHeld = false; delivery = 0; finish("delivery", "Colis livré au quai"); } }
@@ -117,6 +118,7 @@ Arcade.rooms.push({
       const vehicle = near(37, cars);
       if (vehicle) return { label: "Monter dans le kart", x: vehicle.x, y: vehicle.y - 28, run() {
         car = vehicle;
+        timeLeft = 0;
         Object.assign(player, { x: vehicle.x, y: vehicle.y });
         api.sound("vroom");
       } };
@@ -135,6 +137,7 @@ Arcade.rooms.push({
     }
 
     function objective() {
+      if (completion.size === 3) return "Bravo ! Les trois missions sont faites";
       if (packageHeld) return car ? "Livre le colis au quai !" : "Monte dans un kart pour livrer le colis";
       if (battery) return "Apporte la batterie à la tour radio";
       return "Choisis une mission : suis une flèche jaune";
@@ -411,7 +414,8 @@ Arcade.rooms.push({
         if (input.x || input.y) {
           player.dx = input.x;
           player.dy = input.y;
-        }
+          still = 0;
+        } else still += dt;
         if (input.pressed("action")) {
           const option = available();
           if (option) option.run();
@@ -434,7 +438,9 @@ Arcade.rooms.push({
         ctx.ellipse(player.x, player.y + 6, ring * 1.2, ring * .6, 0, 0, Math.PI * 2);
         ctx.stroke();
         if (time < 6 && !signal) {
-          Arcade.outlined(ctx, "TOI", player.x, player.y - 62 - Math.abs(Math.sin(time * 4)) * 6, 20, "#ffe27a", "#1b1d36");
+          const lift = Math.abs(Math.sin(time * 4)) * 6;
+          Arcade.outlined(ctx, "TOI", player.x, player.y - 70 - lift, 20, "#ffe27a", "#1b1d36");
+          polygon(ctx, [[player.x - 8, player.y - 56 - lift], [player.x + 8, player.y - 56 - lift], [player.x, player.y - 46 - lift]], "#ffe27a");
         }
         if (!car) {
           drawSachaTop(ctx, player.x, player.y, 1.3);
@@ -460,7 +466,15 @@ Arcade.rooms.push({
         if (!signal && !win) {
           const option = available();
           const talking = residents.some(npc => npc.talk > 0 && distance(npc, player) < 60);
-          if (option && !talking) Arcade.prompt(ctx, clamp(option.x, 130, 830), Math.max(70, option.y - 22), "action", option.label, { pulse: time, size: 18 });
+          // La bulle est toujours au-dessus de Sacha : « ce que fait Espace, là où je suis ».
+          // En kart, « Descendre » n'apparaît qu'à l'arrêt, pour ne pas cacher le chrono du colis.
+          const driving = car && option?.label === "Descendre du kart" && still < 1;
+          if (option && !talking && !driving) {
+            const above = packageHeld ? 92 : battery ? 74 : 50;
+            // Près du haut de l'écran, la bulle passe sous Sacha pour ne pas cacher le lieu.
+            const below = player.y - above < 120;
+            Arcade.prompt(ctx, player.x, below ? player.y + 52 : player.y - above, "action", option.label, { pulse: time, size: 18, below });
+          }
         }
         if (signal) drawSignal(ctx);
         fx.end(ctx);

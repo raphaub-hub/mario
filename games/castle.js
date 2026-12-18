@@ -38,10 +38,7 @@ Arcade.rooms.push({
       { x: 9.5, y: 1.5, direction: -1 }
     ];
     if (!api.easy) {
-      patrols.push(
-        { x: 2.5, y: 9.5, direction: -1 },
-        { x: 13.5, y: 4.5, direction: 1 }
-      );
+      patrols.push({ x: 13.5, y: 4.5, direction: 1 });
     }
     const ghosts = patrols.map(ghost => ({ ...ghost, type: "ghost", dispersed: false, fade: 0 }));
     const fungi = [
@@ -61,7 +58,7 @@ Arcade.rooms.push({
     const fx = Arcade.createFx();
     const maxHearts = api.easy ? 5 : 3;
     let hearts = maxHearts, lostHeart = 0, scare = 0, fade = 0, faded = false, stuck = 0, dispelled = 0;
-    let aimed = null, ghostSound = 0, doorOpen = 0, bump = 0;
+    let aimed = null, ghostSound = 0, doorOpen = 0, bump = 0, wallTime = 0;
     const seen = new Set();
     const beamAngle = api.easy ? .41 : .32;
     const beamRange = api.easy ? 4.5 : 3.8;
@@ -154,7 +151,7 @@ Arcade.rooms.push({
       fx.shake(14, .4);
       api.sound("scare");
       const away = Math.atan2(player.y - ghost.y, player.x - ghost.x);
-      for (let i = 0; i < 8; i++) move(player, Math.cos(away) * .1, Math.sin(away) * .1, .3);
+      for (let i = 0; i < 8; i++) move(player, Math.cos(away) * .1, Math.sin(away) * .1, .36);
       if (hearts <= 0) {
         fade = 1.6;
         faded = false;
@@ -197,8 +194,11 @@ Arcade.rooms.push({
         player.angle += input.x * dt * 2.42;
         const pace = -input.y * dt * 2.72;
         const before = player.x + player.y;
-        move(player, Math.cos(player.angle) * pace, Math.sin(player.angle) * pace, .3);
-        if (pace && Math.abs(player.x + player.y - before) < Math.abs(pace) * .2 && !bump) bump = .25;
+        move(player, Math.cos(player.angle) * pace, Math.sin(player.angle) * pace, .36);
+        const blocked = pace && Math.abs(player.x + player.y - before) < Math.abs(pace) * .2;
+        if (blocked && !bump) bump = .25;
+        wallTime = blocked ? wallTime + dt : 0;
+        if (wallTime > 1 && hintTime <= 0) message("Un mur ! Tourne avec ← ou →");
         // La mini-carte dévoile les couloirs que Sacha voit devant lui, pas seulement ceux où il marche.
         for (let i = -4; i <= 4; i++) {
           const angle = player.angle + i * .16;
@@ -415,7 +415,7 @@ Arcade.rooms.push({
           ctx.globalAlpha = scare / .55 * .6;
           drawGhost(ctx, 480, 270, 430 + (1 - scare / .55) * 120, true, false);
           ctx.globalAlpha = 1;
-          Arcade.outlined(ctx, "BOUH !", 480, 120, 64, "#e2ccff", "#2a1450");
+          Arcade.outlined(ctx, "BOUH !", 480, 165, 64, "#e2ccff", "#2a1450");
         }
         fx.draw(ctx);
         fx.end(ctx);

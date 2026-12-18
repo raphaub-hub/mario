@@ -75,3 +75,18 @@ test("un joueur passif finit par perdre (avec un message d'aide)", () => {
   d.run(90, () => d.events.lost === null);
   assert.match(d.events.lost ?? "", /↓/);
 });
+
+test("marteler Espace ne suffit pas : la princesse finit par attaquer", () => {
+  const d = makeRoom("arene");
+  let attacked = false, frame = 0;
+  d.run(15, () => {
+    const { rival, player } = d.game.debug;
+    d.release();
+    d.hold(rival.x > player.x ? "right" : "left");
+    if (frame++ % 4 === 0) d.hold("action");
+    if (rival.state === "windup") attacked = true;
+    return !d.events.won;
+  });
+  assert.ok(attacked, "elle a levé son ruban au moins une fois");
+  assert.ok(d.events.sounds.includes("block"), "certains coups sont bloqués");
+});

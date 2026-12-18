@@ -77,7 +77,10 @@ Arcade.rooms.push({
       rival.hurt = .4;
       rival.kb = -rival.facing * (dizzy ? 420 : 300);
       rival.state = "rest";
-      rival.timer = .9;
+      // Un seul coup par ouverture : ensuite elle se protège, puis contre-attaque vite.
+      // Marteler Espace ne suffit donc pas, il faut parer son ruban.
+      rival.timer = .55;
+      rival.shield = dizzy ? .7 : 1.1;
       lessons.hit += 1;
       fx.hitstop(dizzy ? .15 : .1);
       fx.shake(dizzy ? 11 : 7, .25);
@@ -123,14 +126,15 @@ Arcade.rooms.push({
       rival.facing = Math.sign(player.x - rival.x) || -1;
       const gap = Math.abs(player.x - rival.x);
       rival.timer -= dt;
+      rival.shield = Math.max(0, (rival.shield ?? 0) - dt);
       if (rival.state === "rest") {
         // Une fois sur deux, elle se protège pendant qu'elle s'approche.
-        rival.guarding = !easy && rival.pattern % 2 === 1 && rival.timer > .2 && gap < 170;
+        rival.guarding = rival.shield > 0 && !rival.hurt || !easy && rival.pattern % 2 === 1 && rival.timer > .2 && gap < 170;
         if (gap > 135 && !rival.guarding && !rival.hurt) {
           rival.x += rival.facing * tune.walk * dt;
           rival.stride += dt * 9;
         }
-        if (rival.timer <= 0 && gap < 175 && !rival.hurt) {
+        if (rival.timer <= 0 && gap < 175 && !rival.hurt && !rival.shield) {
           rival.state = "windup";
           rival.timer = tune.windup;
           rival.pattern += 1;

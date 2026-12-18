@@ -50,7 +50,9 @@ function showOverlay(label, title, copy, primaryText, onPrimary, secondaryText, 
   // Seuls les écrans de fin de partie arrivent pendant qu'on joue (et qu'on martèle Espace).
   overlayShownAt = mode === "result" || mode === "complete" ? performance.now() : -Infinity;
   const guarded = action => action && (() => {
-    if (performance.now() - overlayShownAt >= OVERLAY_GUARD) action();
+    // En mode kiosque, l'écran de réussite garde le texte d'histoire plus longtemps.
+    const guard = fixedRoom && mode === "complete" ? 5000 : OVERLAY_GUARD;
+    if (performance.now() - overlayShownAt >= guard) action();
   });
   $("primary").onclick = guarded(onPrimary);
   $("secondary").hidden = !secondaryText;
