@@ -528,16 +528,23 @@ Arcade.rooms.push({
       box(ctx, 392, 317, 176, 10, "#ffe0a2");
       box(ctx, 400, 332, 160, 5, "#dc9a71");
       const free = won >= 2 && outcome === "win";
-      if (!free) {
+      if (!free && !Arcade.portraitImage("08-mica-bulle.png")) {
         circle(ctx, 480, 262 + bob, 43, 49, "#e5f4edab");
         circle(ctx, 480, 262 + bob, 40, 46, "#579bc153");
         circle(ctx, 458, 242 + bob, 6, 9, "#fffce7c9");
       }
       const micaY = free ? 286 : 250 + bob;
-      circle(ctx, 480, micaY + 14, 17, 22, "#92d9d4");
-      circle(ctx, 480, micaY, 13, 14, "#ffdbb2");
-      box(ctx, 464, micaY - 16, 32, 9, "#83d4c7");
-      circle(ctx, 485, micaY, 2, 3, "#3f3c59");
+      const micaImage = Arcade.portraitImage(free ? "09-mica-libre.png" : "08-mica-bulle.png");
+      if (micaImage) {
+        // Mica dessiné d'après son portrait : dans la bulle, puis libre et sautant de joie.
+        const size = free ? 110 + Math.abs(Math.sin(elapsed * 6)) * 6 : 100;
+        ctx.drawImage(micaImage, 480 - size / 2, (free ? 282 - Math.abs(Math.sin(elapsed * 6)) * 14 : 262 + bob) - size / 2, size, size);
+      } else {
+        circle(ctx, 480, micaY + 14, 17, 22, "#92d9d4");
+        circle(ctx, 480, micaY, 13, 14, "#ffdbb2");
+        box(ctx, 464, micaY - 16, 32, 9, "#83d4c7");
+        circle(ctx, 485, micaY, 2, 3, "#3f3c59");
+      }
       box(ctx, 0, 410, 960, 90, "#955f62", 0);
       box(ctx, 0, 408, 960, 5, "#eeb07e", 0);
       for (let i = 0; i < 17; i++) polygon(ctx, [[i * 59, 415], [i * 59 + 2, 415], [(i - 8) * 87 + 480, 500], [(i - 8) * 87 + 476, 500]], "#735361");
@@ -588,8 +595,8 @@ Arcade.rooms.push({
         frame.addColorStop(1, "#14122a");
         box(ctx, x, 14, 400, 62, "#0b0a18", 14);
         box(ctx, x + 2, 16, 396, 58, frame, 13);
-        Arcade.shiny(ctx, name, right ? x + 384 : x + 16, 33, 22, right ? "#ff8fd0" : "#ffd23f", { align: right ? "right" : "left", shine: elapsed + (right ? .8 : 0) });
-        const bx = x + 14, by = 47, bw = 372, bh = 20;
+        Arcade.shiny(ctx, name, right ? x + 318 : x + 82, 33, 22, right ? "#ff8fd0" : "#ffd23f", { align: right ? "right" : "left", shine: elapsed + (right ? .8 : 0) });
+        const bx = right ? x + 14 : x + 78, by = 47, bw = 308, bh = 20;
         box(ctx, bx - 3, by - 3, bw + 6, bh + 6, "#0b0a18", 8);
         box(ctx, bx, by, bw, bh, "#2a2440", 6);
         const ghost = bw * fighter.shown / maxHealth, fill = bw * fighter.hp / maxHealth;
@@ -607,12 +614,17 @@ Arcade.rooms.push({
           box(ctx, gx + 4, by + 3, Math.max(0, fill - 8), 4, "#ffffff66", 2);
         }
         for (let i = 0; i < 2; i++) {
-          const px = right ? x + 250 - i * 26 : x + 150 + i * 26;
+          const px = right ? x + 190 - i * 26 : x + 210 + i * 26;
           Arcade.star(ctx, px, 32, 10, i < wins ? "#ffd45e" : "#4a4466");
         }
       };
       bar(16, "SACHA", player, "#ffc35e", won, false);
       bar(544, "ÉLYRE", rival, "#f38fc6", lost, true);
+      // Portraits qui réagissent, comme sur les bornes de combat : aïe, attaque, étourdie, victoire.
+      const sachaMood = outcome === "win" ? "04-sacha-victoire.png" : player.hurt > 0 || player.hp <= 0 ? "02-sacha-aie.png" : "01-sacha.png";
+      const elyreMood = ["dizzy", "ko"].includes(rival.state) ? "07-elyre-ko.png" : ["windup", "strike"].includes(rival.state) ? "06-elyre-attaque.png" : "05-elyre.png";
+      Arcade.portrait(ctx, sachaMood, 50 + (player.hurt > 0 ? Math.sin(elapsed * 60) * 3 : 0), 45, 70, { color: player.hurt > 0 ? "#c0304a" : "#ff8a3d", fallback: Arcade.sachaBust(player.hurt > 0 ? "hurt" : "idle") });
+      Arcade.portrait(ctx, elyreMood, 910 + (rival.hurt > 0 ? Math.sin(elapsed * 60) * 3 : 0), 45, 70, { color: rival.hurt > 0 ? "#c0304a" : "#9a5ad8", frame: "#ff9fd8", fallback: elyreBust });
       circle(ctx, 480, 44, 40, 40, "#0b0a18");
       const medal = ctx.createRadialGradient(470, 30, 4, 480, 44, 38);
       medal.addColorStop(0, "#5a4f9a");
@@ -686,7 +698,7 @@ Arcade.rooms.push({
       hud() {
         return [];
       },
-      draw(ctx) {
+      draw(ctx, preview = false) {
         fx.begin(ctx);
         drawStage(ctx);
         drawDangerZone(ctx);
@@ -697,7 +709,14 @@ Arcade.rooms.push({
         fx.end(ctx);
         drawBars(ctx);
         fx.drawScreen(ctx);
-        if (intro > 0) drawIntro(ctx);
+        if (intro > 0 && !preview) drawIntro(ctx);
+        if (ending && outcome === "win") {
+          // Victoire : Sacha et Mica réunis montent depuis le bas de l'écran.
+          const rise = Math.min(1, (2.2 - ending) / .5);
+          const lift = (1 - rise) * 200;
+          Arcade.portrait(ctx, "04-sacha-victoire.png", 140, 400 + lift, 190, { color: "#ff8a3d", fallback: Arcade.sachaBust("attack") });
+          Arcade.portrait(ctx, "09-mica-libre.png", 820, 400 + lift, 190, { color: "#3fbfb0", frame: "#7fe3d0" });
+        }
       },
       debug: { skipIntro() { intro = 0; rival.timer = 1.2; }, get intro() { return intro; }, get player() { return player; }, get rival() { return rival; }, get score() { return { won, lost, round }; }, fx, tune }
     };

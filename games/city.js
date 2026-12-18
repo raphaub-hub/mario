@@ -308,7 +308,7 @@ Arcade.rooms.push({
       box(ctx, 204, top + 4, 552, 96, "#f3f0ff", 13);
       box(ctx, 208, top + 8, 544, 88, back, 11);
       Arcade.portrait(ctx, who.file, 258, top + 52, 78, {
-        color: who.color, shape: "square",
+        color: who.color, shape: "square", flip: dialog.speaker !== "sacha",
         fallback: dialog.speaker === "sacha" ? Arcade.sachaBust("idle") : villagerBust(who.color)
       });
       outlined(ctx, who.name, 310, top + 24, 19, "#ffd23f", "#0b0a18", "left");
